@@ -5,6 +5,10 @@ import { type Book, number, timeText } from "./types";
 import { type Metric, rank } from "./valuation";
 
 const pageSize = 25;
+const labels = { assets: "总资产", profit: "总盈利", rate: "收益率" };
+function profitText(n: number | null) {
+  return n == null ? "—" : (n > 0 ? "+" : "") + number(n);
+}
 const rates = [2, 3, 6].map(
   (maximumFractionDigits) =>
     new Intl.NumberFormat("en-US", {
@@ -159,6 +163,8 @@ function RankingHelp() {
           <dl>
             <dt>总资产</dt>
             <dd>可用金牌 + 买单冻结金额 + 持仓估值</dd>
+            <dt>总盈利</dt>
+            <dd>总资产 − 初始金牌，包含持仓浮动盈亏</dd>
             <dt>收益率</dt>
             <dd>（总资产 − 初始金牌）÷ 初始金牌</dd>
           </dl>
@@ -234,7 +240,7 @@ export function Leaderboard({
         <div className="panel boardEmpty">
           <Icon name="trophy" size={38} />
           <h2>登录后查看资产榜</h2>
-          <p className="muted">比较选手的虚拟金牌总资产和收益率。</p>
+          <p className="muted">比较选手的总盈利、收益率和虚拟金牌总资产。</p>
           <a className="primary" href="/login?redirectTo=%2F%3Fleaderboard%3D1">
             登录 Codeforces
           </a>
@@ -259,10 +265,16 @@ export function Leaderboard({
           </strong>
         </div>
         <div>
-          <span>我的总资产</span>
-          <strong>
+          <span>{metric === "profit" ? "我的总盈利" : "我的总资产"}</span>
+          <strong
+            className={metric === "profit" ? tone(own?.profit ?? null) : ""}
+          >
             <Coin />
-            {own ? number(own.assets) : "—"}
+            {own
+              ? metric === "profit"
+                ? profitText(own.profit)
+                : number(own.assets)
+              : "—"}
           </strong>
         </div>
         <div>
@@ -278,7 +290,7 @@ export function Leaderboard({
       </div>
       <div className="row boardControls">
         <div className="boardTabs" role="group" aria-label="排序方式">
-          {(["assets", "rate"] as const).map((key) => (
+          {(["profit", "rate", "assets"] as const).map((key) => (
             <button
               key={key}
               aria-pressed={metric === key}
@@ -287,7 +299,7 @@ export function Leaderboard({
                 setPage(0);
               }}
             >
-              {key === "assets" ? "总资产" : "收益率"}
+              {labels[key]}
             </button>
           ))}
         </div>
@@ -305,6 +317,11 @@ export function Leaderboard({
           />
         </label>
       </div>
+      {metric === "profit" && (
+        <small className="profitHint">
+          总盈利含持仓浮动盈亏。缺少初始金牌记录的账户不参与排名。
+        </small>
+      )}
       {book.preview && (
         <div className="row boardNotice">
           <span>
@@ -331,17 +348,18 @@ export function Leaderboard({
         </div>
       )}
       <div className="panel scoreTable" ref={table}>
-        <table aria-label={metric === "assets" ? "总资产排名" : "收益率排名"}>
+        <table aria-label={labels[metric] + "排名"}>
           <thead>
             <tr>
               <th scope="col">排名</th>
               <th scope="col">选手</th>
               <th
                 scope="col"
-                aria-sort={metric === "assets" ? "descending" : undefined}
+                aria-sort={metric !== "rate" ? "descending" : undefined}
               >
-                总资产<span>（金牌）</span>
-                {metric === "assets" && " ↓"}
+                {metric === "profit" ? "总盈利" : "总资产"}
+                <span>（金牌）</span>
+                {metric !== "rate" && " ↓"}
               </th>
               <th
                 scope="col"
@@ -368,7 +386,11 @@ export function Leaderboard({
                     {r.me && <em>我</em>}
                   </div>
                 </th>
-                <td>{number(r.assets)}</td>
+                <td className={metric === "profit" ? tone(r.profit) : ""}>
+                  {metric === "profit"
+                    ? profitText(r.profit)
+                    : number(r.assets)}
+                </td>
                 <td
                   className={tone(r.rate)}
                   title={r.rate === null ? "初始金牌未知或为零" : r.rate + "%"}

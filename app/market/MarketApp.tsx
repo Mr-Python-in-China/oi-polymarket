@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
+import { Comparison } from "./Comparison";
 import { Leaderboard } from "./Leaderboard";
 import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
 import {
@@ -230,18 +231,33 @@ function Featured({
             </div>
           </div>
         </div>
-        <History c={c} now={now} />
-        <div className="legend">
-          {m.choices.slice(0, 3).map((v, j) => (
-            <button key={v.id} aria-pressed={i === j} onClick={() => set(j)}>
-              <i />
-              {v.title} <b>{pct(v.price)}</b>
-            </button>
-          ))}
-          <a className="viewbtn" href={link(m, i)}>
-            查看盘口
-          </a>
-        </div>
+        {m.choices.length > 2 ? (
+          <>
+            <Comparison key={m.id} choices={m.choices} now={now} />
+            <a className="viewbtn" href={link(m)}>
+              查看盘口
+            </a>
+          </>
+        ) : (
+          <>
+            <History c={c} now={now} />
+            <div className="legend">
+              {m.choices.slice(0, 3).map((v, j) => (
+                <button
+                  key={v.id}
+                  aria-pressed={i === j}
+                  onClick={() => set(j)}
+                >
+                  <i />
+                  {v.title} <b>{pct(v.price)}</b>
+                </button>
+              ))}
+              <a className="viewbtn" href={link(m, i)}>
+                查看盘口
+              </a>
+            </div>
+          </>
+        )}
       </section>
       <section className="hot panel">
         <h2>
@@ -450,12 +466,12 @@ export function MarketApp({
     let pending = false,
       disposed = false;
     lastRead.current = Date.now();
-    async function refresh() {
+    async function refresh(force = false) {
       if (
         document.hidden ||
         lock.current ||
         pending ||
-        Date.now() - lastRead.current < 3500
+        (!force && Date.now() - lastRead.current < 3500)
       )
         return;
       const v = version.current;
@@ -478,15 +494,34 @@ export function MarketApp({
         pending = false;
       }
     }
-    const timer = setInterval(refresh, 30000);
-    window.addEventListener("focus", refresh);
+    const check = () => void refresh();
+    const sync = () => void refresh(true);
+    const timer = setInterval(check, 30000);
+    window.addEventListener("focus", check);
+    window.addEventListener("oi:boundary", sync);
+    document.addEventListener("visibilitychange", check);
     return () => {
       disposed = true;
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("oi:boundary", sync);
+      document.removeEventListener("visibilitychange", check);
       clearInterval(timer);
       window.removeEventListener("keydown", hotkey);
     };
   }, []);
+  useEffect(() => {
+    let next = Infinity;
+    for (const market of markets) {
+      for (const t of [market.examAt, market.deadline])
+        if (t && t > now && t < next) next = t;
+    }
+    if (!Number.isFinite(next) || next - now > 31000) return;
+    const timer = setTimeout(
+      () => window.dispatchEvent(new Event("oi:boundary")),
+      next - now + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [markets, now]);
   useEffect(() => {
     if (notice && !notice.startsWith("连接中断")) {
       const id = setTimeout(() => setNotice(""), 3600);
@@ -534,7 +569,7 @@ export function MarketApp({
       live.current = res.book;
       setBook(res.book);
       setNotice(res.message || "操作已完成");
-      setModal("");
+      if (action.kind !== "preference") setModal("");
       if (res.created) navigate("/event/" + res.created, res.book);
       return true;
     } catch {
@@ -849,21 +884,47 @@ export function MarketApp({
                       change={() => toggle(m.id)}
                     />
                   </div>
-                  <History c={selected} now={now} />
-                  <div className="legend">
-                    {m.choices.map((c, i) => (
-                      <button
-                        key={c.id}
-                        aria-pressed={i === choice}
-                        onClick={() => choose(i)}
-                      >
-                        <i />
-                        {c.title} <b>{pct(c.price)}</b>
-                      </button>
-                    ))}
-                  </div>
+                  {m.examAt && (
+                    <div className="examLine">
+                      <Icon name="clock" size={15} />
+                      {m.examAt <= now ? "已开考" : "开考"} ·{" "}
+                      {timeText(m.examAt)}（北京时间）
+                    </div>
+                  )}
+                  {m.choices.length > 2 ? (
+                    <Comparison key={m.id} choices={m.choices} now={now} />
+                  ) : (
+                    <>
+                      <History c={selected} now={now} />
+                      <div className="legend">
+                        {m.choices.map((c, i) => (
+                          <button
+                            key={c.id}
+                            aria-pressed={i === choice}
+                            onClick={() => choose(i)}
+                          >
+                            <i />
+                            {c.title} <b>{pct(c.price)}</b>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </section>
                 <section className="panel box">
+                  {m.choices.length > 2 && (
+                    <div className="marketPicks" aria-label="选择盘口">
+                      {m.choices.map((v, i) => (
+                        <button
+                          key={v.id}
+                          aria-pressed={i === choice}
+                          onClick={() => choose(i)}
+                        >
+                          {v.title} {pct(v.price)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="row">
                     <h2>订单簿</h2>
                     <span className="muted">{selected.title} · 每份金牌数</span>
@@ -939,7 +1000,9 @@ export function MarketApp({
                   openSet={() => dialog("set")}
                   openSettle={() => dialog("settle")}
                 />
-                {viewer && <Orders {...actions} book={book} current={m} />}
+                {viewer && (
+                  <Orders key={m.id} {...actions} book={book} current={m} />
+                )}
               </aside>
             </div>
           </>
@@ -1035,6 +1098,10 @@ export function MarketApp({
                 在市场中使用 1,000
                 金牌拆分一套份额，每个选项各获得一份，然后单独卖出。截止前可以将完整的一套合并回
                 1,000 金牌。
+              </p>
+              <h3>开考时自动撤单</h3>
+              <p>
+                在「我的资产」切换默认设置，也可在下单区单独设置。到点只撤销此前挂单的未成交部分，退回金牌或份额，开考后可继续下单直至截止。
               </p>
               <h3>资产榜</h3>
               <p>

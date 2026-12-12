@@ -95,6 +95,7 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   expect(sale.book!.standings.find((row) => row.me)).toEqual({
     name: admin.username,
     assets: 20000000,
+    profit: 0,
     rate: 0,
     me: true,
   });
@@ -121,7 +122,13 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   expect(order.book!.orders).toHaveLength(2);
   expect(
     order.book!.standings.find((row) => row.name === admin.username),
-  ).toEqual({ name: admin.username, assets: 20000000, rate: 0, me: false });
+  ).toEqual({
+    name: admin.username,
+    assets: 20000000,
+    profit: 0,
+    rate: 0,
+    me: false,
+  });
   expect(order.book!.standings.find((row) => row.me)?.assets).toBe(20000000);
   const m = order.book!.markets.find((m) => m.id === event)!;
   expect(m.choices[0]).toMatchObject({
@@ -153,12 +160,14 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   expect(settled.standings.find((row) => row.me)).toEqual({
     name: member.username,
     assets: 20001050,
+    profit: 1050,
     rate: 0.00525,
     me: true,
   });
   expect(settled.standings.find((row) => row.name === admin.username)).toEqual({
     name: admin.username,
     assets: 19998950,
+    profit: -1050,
     rate: -0.00525,
     me: false,
   });
@@ -168,4 +177,78 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   expect(guest.standings).toEqual([]);
   expect(guest.viewer).toBeNull();
   expect(JSON.stringify(guest)).not.toContain(member.username);
+});
+test("exam boundary cancels before matching, honours overrides and isolates bulk cancellation", async () => {
+  const admin = await make("ADMIN"),
+    a = await make("USER"),
+    b = await make("USER");
+  auth.actor = admin;
+  const create = (extra = {}) =>
+    marketAction({
+      kind: "create",
+      key: randomUUID(),
+      title: "开考",
+      description: "按名次",
+      category: "NOI",
+      choices: ["甲", "乙"],
+      deadline: Date.now() + 3600000,
+      examAt: Date.now() + 600000,
+      ...extra,
+    });
+  expect((await create({ examAt: Date.now() - 1000 })).error).toBeTruthy();
+  const { created: event, book } = await create();
+  const choice = book!.markets.find((v) => v.id === event)!.choices[0].id;
+  const send = (p: object) => marketAction({ event, key: randomUUID(), ...p });
+  const order = (side: string, price: number, quantity: number) =>
+    send({ kind: "order", choice, side, price, quantity });
+  auth.actor = a;
+  expect(
+    (await send({ kind: "set", quantity: 8 })).book?.viewer?.autoCancel,
+  ).toBe(true);
+  await order("SELL", 640, 5);
+  await order("BUY", 100, 4);
+  auth.actor = b;
+  {
+    const res = await marketAction({ kind: "preference", enabled: false });
+    expect(res.error).toBeUndefined();
+    expect(res.book?.viewer?.autoCancel).toBe(false);
+  }
+  const part = await order("BUY", 640, 2);
+  expect(part.book!.viewer?.balance).toBe(19998720);
+  await order("BUY", 70, 1);
+  auth.actor = admin;
+  {
+    const res = await marketAction({ kind: "preference", enabled: false });
+    expect(res.error).toBeUndefined();
+    expect(res.book?.viewer?.autoCancel).toBe(false);
+  }
+  expect(
+    (await send({ kind: "preference", enabled: true })).error,
+  ).toBeUndefined();
+  await order("BUY", 80, 1);
+  await db.$executeRaw`UPDATE "Order" SET "createdAt"=timezone('UTC',clock_timestamp())-interval '90 seconds' WHERE "eventId"=${BigInt(event!)}`;
+  await db.$executeRaw`UPDATE "Event" SET "examAt"=timezone('UTC',clock_timestamp())-interval '1 second' WHERE id=${BigInt(event!)}`;
+  const next = await order("BUY", 650, 1);
+  expect(next.book!.orders[0].state).toBe("OPEN");
+  expect(next.book!.orders[1].examCancelled).toBe(true);
+  expect(next.book!.viewer?.balance).toBe(19999350);
+  expect(
+    (await send({ kind: "preference", enabled: false })).error,
+  ).toBeTruthy();
+  auth.actor = a;
+  const account = (await marketAction()).book!;
+  expect(account.viewer?.balance).toBe(19993280);
+  expect(account.markets.find((v) => v.id === event)!.choices[0].held).toBe(6);
+  expect(account.orders.filter((o) => o.examCancelled)).toHaveLength(2);
+  auth.actor = b;
+  expect((await marketAction()).book!.orders[0].state).toBe("OPEN");
+  const batch = { kind: "cancelAll", key: randomUUID() };
+  const cancel = await send(batch);
+  expect(cancel.book!.viewer?.balance).toBe(19998720);
+  await order("BUY", 25, 2);
+  expect((await send(batch)).book!.orders[0].state).toBe("OPEN");
+  auth.actor = admin;
+  expect((await marketAction()).book!.orders[0].state).toBe("OPEN");
+  await send({ kind: "cancelAll" });
+  auth.actor = undefined;
 });
