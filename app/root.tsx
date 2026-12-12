@@ -1,4 +1,3 @@
-import { ConfigProvider, App as AntApp } from "antd";
 import {
   isRouteErrorResponse,
   Links,
@@ -9,10 +8,12 @@ import {
 
 import type { Route } from "./+types/root";
 import { contextStorageMiddleware } from "./context";
+import { PageChrome } from "./market/Surface";
 import { sessionMiddleware } from "./sessions";
 import { getUser } from "./utils/getUser";
 import { UserContextProvider } from "./utils/userContext";
 
+import controls from "./market/controls.css?url";
 import stylesheet from "./market/theme.css?url";
 
 export const middleware: Route.MiddlewareFunction[] = [
@@ -22,6 +23,7 @@ export const middleware: Route.MiddlewareFunction[] = [
 
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: stylesheet },
+  { rel: "stylesheet", href: controls },
 ];
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
@@ -36,6 +38,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       </head>
       <body>
         {children}
+        <PageChrome />
         <ScrollRestoration />
       </body>
     </html>
@@ -57,11 +60,7 @@ export const ServerComponent = async () => {
           : { status: "unauthenticated" }
       }
     >
-      <ConfigProvider>
-        <AntApp>
-          <Outlet />
-        </AntApp>
-      </ConfigProvider>
+      <Outlet />
     </UserContextProvider>
   );
 };

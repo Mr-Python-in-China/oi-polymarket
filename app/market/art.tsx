@@ -2,6 +2,9 @@ import { useId, useMemo, useState } from "react";
 
 import { type Point, pct, timeText } from "./types";
 const paths = {
+  minus: "M5 12h14",
+  calendar:
+    "M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2ZM8 3v4m8-4v4M3 10h18M8 14h2m4 0h2M8 17h2",
   search: "M20.5 20.5l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
   trophy:
     "M6 3h12v5a6 6 0 0 1-12 0V3Z M6 5H2a6 6 0 0 0 5 6 M18 5h4a6 6 0 0 1-5 6 M12 14v4m-4 3h8l-1-3H9Z",

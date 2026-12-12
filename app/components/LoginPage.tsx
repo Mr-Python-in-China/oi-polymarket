@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "antd";
 import type { FC } from "react";
 import { clientOnly$ } from "vite-env-only/macros";
 
@@ -36,7 +35,9 @@ const LoginPage: FC<{
   return (
     <div className="authbox">
       <h1>登录</h1>
-      <Button onClick={onClickLogin}>使用 Codeforces 登录</Button>
+      <button className="authAction" type="button" onClick={onClickLogin}>
+        使用 Codeforces 登录
+      </button>
     </div>
   );
 };

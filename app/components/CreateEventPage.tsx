@@ -1,114 +1,48 @@
 "use client";
+import { useRef, useState } from "react";
 
-import {
-  faCalendarDays,
-  faCircleMinus,
-  faPlus,
-} from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Alert, App, Button, DatePicker, Form, Input, Space } from "antd";
-import dayjs from "dayjs";
-import { useState, type FC } from "react";
+import { marketAction } from "~/functions/market";
+import { Brand } from "~/market/art";
+import { CreateForm } from "~/market/Trading";
+import type { Action } from "~/market/types";
 
-import createEvent from "~/functions/createEvent";
-
-const CreateEventPage: FC<{}> = () => {
-  const { message } = App.useApp();
-  const [isPending, setIsPending] = useState(false);
-  async function handleSubmit(values: unknown) {
-    setIsPending(true);
+export default function CreateEventPage() {
+  const [busy, waiting] = useState(false);
+  const [error, fail] = useState("");
+  const retry = useRef<{ body: string; key: string } | null>(null);
+  async function submit(action: Action) {
+    if (busy || action.kind !== "create") return false;
+    const body = JSON.stringify(action);
+    const key =
+      retry.current?.body === body ? retry.current.key : crypto.randomUUID();
+    retry.current = { body, key };
+    waiting(true);
+    fail("");
     try {
-      await createEvent(values);
-      message.success("创建成功");
-    } catch (error) {
-      message.error("创建失败");
-      console.error("Failed to create event:", error);
-    } finally {
-      setIsPending(false);
+      const response = await marketAction({ ...action, key });
+      if (response.created) {
+        location.assign("/event/" + response.created);
+        return true;
+      }
+      fail(response.error ?? "创建未成功，请核对信息。");
+    } catch {
+      fail("连接中断，请重试。");
     }
+    waiting(false);
+    return false;
   }
   return (
-    <>
-      <Alert
-        title="警告"
-        description="创建后将只允许更改标题、描述和选项，你应该在提交前仔细核对！"
-        type="warning"
-      />
-      <Form onFinish={handleSubmit}>
-        <Form.Item label="标题" name="title" rules={[{ required: true }]}>
-          <Input />
-        </Form.Item>
-        <Form.Item label="描述" name="description" rules={[{ required: true }]}>
-          <Input.TextArea />
-        </Form.Item>
-        <Form.Item
-          label="锁定时间"
-          name="lockAt"
-          rules={[{ required: true }]}
-          getValueProps={(value) => ({ value: value && dayjs(value) })}
-          normalize={(value) => value && `${dayjs(value).toISOString()}`}
-        >
-          <DatePicker
-            showTime
-            suffixIcon={<FontAwesomeIcon icon={faCalendarDays} />}
-          />
-        </Form.Item>
-        <Form.List
-          name="choices"
-          rules={[
-            {
-              validator: async (_, value?: unknown[]) => {
-                if (!value || value.length < 2)
-                  throw new Error("至少需要两个选项");
-              },
-            },
-          ]}
-        >
-          {(fields, { add, remove }, { errors }) => (
-            <>
-              {fields.map(({ key, name, ...restField }) => (
-                <Space
-                  key={key}
-                  style={{ display: "flex", marginBottom: 8 }}
-                  align="baseline"
-                >
-                  <Form.Item
-                    {...restField}
-                    name={[name, "title"]}
-                    rules={[{ required: true }]}
-                    label={`选项 ${name + 1}`}
-                  >
-                    <Input />
-                  </Form.Item>
-                  <Button
-                    type="text"
-                    icon={<FontAwesomeIcon icon={faCircleMinus} />}
-                    onClick={() => remove(name)}
-                  />
-                </Space>
-              ))}
-              <Form.Item>
-                <Button
-                  type="dashed"
-                  onClick={() => add()}
-                  block
-                  icon={<FontAwesomeIcon icon={faPlus} />}
-                >
-                  添加选项
-                </Button>
-                <Form.ErrorList errors={errors} />
-              </Form.Item>
-            </>
-          )}
-        </Form.List>
-        <Form.Item>
-          <Button type="primary" htmlType="submit" loading={isPending}>
-            提交
-          </Button>
-        </Form.Item>
-      </Form>
-    </>
+    <main className="oi adminPage">
+      <Brand />
+      <section className="panel box">
+        <h1>创建市场</h1>
+        <CreateForm busy={busy} send={submit} />
+        {error && (
+          <p className="red" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+    </main>
   );
-};
-
-export default CreateEventPage;
+}

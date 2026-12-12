@@ -1,0 +1,862 @@
+/* Shared interaction surfaces. Native scrolling stays active under the custom rails. */
+:root {
+  --focus-ring: 0 0 0 3px rgb(24 95 245 / 11%);
+  --control-line: #dce3ed;
+  --control-fill: #f5f7fb;
+  --ui-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --lift: 0 4px 8px #1a324508, 0 14px 36px #1d365c1f;
+}
+::selection {
+  background: #d5e6ff;
+  color: #103369;
+}
+html,
+.oi :is(.nav, .filters, .scrollBody, textarea),
+.authbox pre {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar,
+.oi ::-webkit-scrollbar,
+.authbox pre::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+html:has(.oiSheet[open]) {
+  overflow: hidden;
+}
+html:has(.oiSheet[open]) .pageRail {
+  visibility: hidden;
+}
+.oi :where(button, input, textarea),
+.authAction {
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.oi input[type="number"] {
+  appearance: textfield;
+}
+.oi input::-webkit-inner-spin-button,
+.oi input::-webkit-outer-spin-button,
+.oi input::-webkit-search-cancel-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.oi :where(input, textarea) {
+  caret-color: var(--blue);
+}
+.oi :where(input, textarea):autofill {
+  box-shadow: inset 0 0 0 50px white;
+}
+.oi :where(button, a):focus-visible,
+.authbox :is(button, a):focus-visible {
+  outline: 2px solid #3172f9;
+  outline-offset: 2px;
+}
+.oi .playerSearch:focus-within,
+.oi .search:focus-within {
+  box-shadow: var(--focus-ring);
+  border-color: #80a9ff;
+}
+.oi .playerSearch input {
+  min-width: 0;
+}
+.oi .playerSearch .icon {
+  height: 24px;
+  width: 24px;
+  flex: none;
+}
+.oi .icon:active,
+.oi .primary:active:not(:disabled),
+.oi .soft:active:not(:disabled),
+.oi .oiStep button:active:not(:disabled),
+.oi .calNav button:active:not(:disabled),
+.oi .days button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.oi .nav button {
+  scroll-margin-inline: 38px;
+}
+.oi .categoryShell {
+  position: relative;
+}
+.oi .moveNav {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 38px;
+  color: #405570;
+}
+.oi .startNav {
+  left: -2px;
+  justify-content: flex-start;
+  background: linear-gradient(90deg, #fff 45%, transparent);
+}
+.oi .endNav {
+  right: -2px;
+  justify-content: flex-end;
+  background: linear-gradient(270deg, #fff 45%, transparent);
+}
+.oi .startNav svg,
+.oi .prevMonth svg {
+  transform: rotate(90deg);
+}
+.oi .endNav svg,
+.oi .nextMonth svg {
+  transform: rotate(-90deg);
+}
+.oi .moveNav svg {
+  border-radius: 50%;
+  padding: 3px;
+  height: 24px;
+  width: 24px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.oiHint {
+  position: fixed;
+  pointer-events: none;
+  z-index: 90;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 7px 11px;
+  color: #fff;
+  background: #192942;
+  box-shadow: 0 4px 14px #2039581a;
+}
+.scrollFrame {
+  min-height: 0;
+  position: relative;
+}
+.scrollBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: inherit;
+  outline-offset: -3px;
+}
+.oiRail {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 1px;
+  z-index: 3;
+  width: 13px;
+  pointer-events: none;
+  opacity: 0;
+  touch-action: none;
+  user-select: none;
+  transition: opacity 0.12s;
+}
+.oiRail.pageRail {
+  position: fixed;
+  top: 4px;
+  bottom: 4px;
+  right: 1px;
+  z-index: 18;
+}
+.oiRail[data-visible="true"] {
+  pointer-events: auto;
+  opacity: 1;
+}
+.oiRail span {
+  position: absolute;
+  inset: 0 0 auto;
+  cursor: grab;
+}
+.oiRail span:before {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  border-radius: 12px;
+  background: #9cacc4ab;
+  transition:
+    background-color 0.15s,
+    width 0.15s;
+}
+.oiRail[data-held] span {
+  cursor: grabbing;
+}
+.oiRail[data-held] span:before {
+  background: #406bdd;
+  inset-inline: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .oiRail:hover {
+    background: #b1bed51f;
+    border-radius: 20px;
+  }
+  .oiRail:hover span:before {
+    inset-inline: 2px;
+    background: #8197b7;
+  }
+  .oiRail[data-held]:hover span:before {
+    background: var(--blue);
+  }
+}
+@media (pointer: coarse) {
+  .oiRail:not([data-held]) {
+    width: 5px;
+    pointer-events: none;
+  }
+  .oiRail span:before {
+    inset: 0 1px;
+  }
+}
+.oi .oiSheet {
+  color: var(--ink);
+  width: min(520px, calc(100vw - 28px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  overflow: visible;
+  background: #fff;
+  box-shadow: 0 18px 80px rgb(11 27 61 / 22%);
+}
+.oi .oiSheet::backdrop {
+  background: #10213f60;
+}
+.oi .oiSheet.dateSheet {
+  width: min(370px, calc(100vw - 24px));
+}
+.oi .dateSheet::backdrop {
+  background: #10213f42;
+}
+.oi .sheetShell {
+  background: white;
+  border-radius: inherit;
+  --head: 68px;
+  --modalH: calc(100dvh - 44px);
+}
+.oi .sheetHead {
+  height: var(--head);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 19px 0 24px;
+  border-bottom: 1px solid #e9edf4;
+}
+.oi .sheetHead h2 {
+  font-size: 1.14rem;
+  letter-spacing: -0.02em;
+}
+.oi .sheetHead .icon {
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  color: #5f6e85;
+  background: var(--control-fill);
+}
+.oi .sheetScroll {
+  max-height: calc(var(--modalH) - var(--head));
+}
+.oi .dialogbox {
+  padding: 21px 24px 24px;
+}
+.oi .dialogbox > .stack {
+  margin-top: 0;
+}
+.oi .stack {
+  gap: 16px;
+  min-width: 0;
+}
+.oi .stack :is(.controlLabel, label) {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #27374d;
+}
+.oi .controlField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+.oi .controlLabel span {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.81rem;
+  margin-left: 7px;
+}
+.oi .stack :is(input:not([type="hidden"]), textarea),
+.oi .field > input,
+.oi .pickTrigger,
+.oi .dateTrigger,
+.oi .oiStep {
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    box-shadow 0.14s;
+  border: 1px solid var(--control-line);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+}
+.oi .stack :is(input:not([type="hidden"]), textarea) {
+  font-size: 0.94rem;
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+.oi .stack textarea {
+  resize: none;
+  min-height: 76px;
+  overflow: hidden;
+}
+.oi .stack :is(input, textarea):focus,
+.oi .field > input:focus,
+.oi .pickTrigger[aria-expanded="true"],
+.oi .pickTrigger:focus-visible,
+.oi .dateTrigger:focus-visible,
+.oi .oiStep:focus-within {
+  border-color: #75a2ff;
+  box-shadow: var(--focus-ring);
+  outline: 0;
+}
+.oi .stack small,
+.oi .controlField small {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.oi .formWarning {
+  font-size: 0.86rem;
+  font-weight: 550;
+  color: #b42a45;
+  border: 1px solid #ffd3db;
+  background: #fff2f4;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  flex-basis: 100%;
+}
+.oi .dialogbox .formWarning {
+  margin-top: 0;
+}
+.oi .stack :is(input, textarea, button)[aria-invalid="true"],
+.oi .oiStep:has([aria-invalid="true"]) {
+  border-color: #f38999;
+  box-shadow: 0 0 0 3px #fb374616;
+}
+.oi .schedule {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-block: 1px solid #ebeff5;
+}
+.oi .datePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.oi .datePair .controlLabel {
+  font-size: 0.85rem;
+  color: #4b5d75;
+}
+.oi .dateTrigger,
+.oi .pickTrigger {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  font-size: 0.94rem;
+  padding: 9px 12px;
+}
+.oi .dateTrigger svg,
+.oi .pickTrigger svg {
+  color: #6a7d96;
+}
+.oi .dateTrigger {
+  font-size: 0.89rem;
+  white-space: nowrap;
+}
+.oi .dateTrigger.emptyDate {
+  color: #75869d;
+}
+.oi .pickControl {
+  min-width: 0;
+}
+.oi .pickTrigger svg:last-child {
+  margin-left: auto;
+}
+.oi .pickTrigger[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+  color: var(--blue);
+}
+.oi .sortPick .pickTrigger {
+  font-size: 0.88rem;
+  min-height: 39px;
+  font-weight: 560;
+  padding: 8px 12px;
+  white-space: nowrap;
+  gap: 9px;
+}
+.oi .pickPop {
+  position: fixed;
+  z-index: 45;
+  border-radius: 14px;
+  border: 1px solid #e2e8f2;
+  padding: 5px;
+  background: white;
+  box-shadow: var(--lift);
+  text-align: left;
+}
+.oi .pickPop .scrollBody {
+  max-height: var(--space, 324px);
+}
+.oi .pickOption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 39px;
+  cursor: pointer;
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: #314059;
+  font-size: 0.91rem;
+  line-height: 1.45;
+  user-select: none;
+}
+.oi .pickOption small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 1px;
+}
+.oi .pickOption[data-point="true"] {
+  background: #f3f6fb;
+}
+.oi .pickOption[aria-selected="true"] {
+  color: var(--blue);
+  font-weight: 600;
+}
+.oi .pickOption[aria-selected="true"][data-point="true"] {
+  background: #ebf2ff;
+}
+.oi .pickOption[aria-selected="true"] small {
+  color: #486798;
+}
+.oi .oiStep {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  align-items: center;
+  height: 44px;
+  min-width: 0;
+}
+.oi .field .oiStep {
+  margin-left: auto;
+  width: 56%;
+  min-width: 158px;
+  background: #f8fafe;
+}
+.oi .oiStep button {
+  height: 32px;
+  border-radius: 8px;
+  color: #466183;
+  min-width: 0;
+  margin: 0 3px;
+}
+.oi .oiStep button:focus-visible {
+  outline-offset: 0;
+}
+.oi .oiStep button:disabled {
+  color: #a9b5c7;
+}
+.oi .field .oiStep input,
+.oi .stack .oiStep input:not([type="hidden"]),
+.oi .stack .oiStep input:not([type="hidden"]):focus {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 37px;
+  font-size: 1rem;
+  font-weight: 610;
+  text-align: center;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  outline: 0;
+  background: none;
+  border-radius: 0;
+}
+.oi .examPref input[role="switch"] {
+  position: relative;
+  transition: background-color 0.15s;
+}
+.oi .examPref input[role="switch"]:before {
+  transition: transform 0.15s var(--ui-ease);
+}
+.oi .examPref input[role="switch"]:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.oi .dateSheet .dialogbox {
+  padding-top: 14px;
+}
+.oi .calNav,
+.oi .calFoot,
+.oi .clockRow,
+.oi .clockRow > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.oi .calNav {
+  margin-bottom: 11px;
+}
+.oi .calNav strong {
+  font-size: 1rem;
+  margin-right: auto;
+  white-space: nowrap;
+}
+.oi .calNav button {
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  background: var(--control-fill);
+  color: #42516a;
+}
+.oi .calNav .todayBtn {
+  width: auto;
+  font-size: 0.85rem;
+  background: #edf4ff;
+  color: var(--blue);
+  padding: 0 9px;
+  font-weight: 600;
+}
+.oi .days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px 1px;
+  justify-items: center;
+  font-size: 0.9rem;
+}
+.oi .days span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 30px;
+}
+.oi .days button {
+  position: relative;
+  border-radius: 10px;
+  height: 34px;
+  width: min(100%, 38px);
+  font-size: 0.9rem;
+  font-weight: 520;
+  color: #223655;
+}
+.oi .days button[data-muted="true"] {
+  color: #7c8da4;
+}
+.oi .days button:disabled {
+  opacity: 1;
+  color: #c4ccda;
+}
+.oi .days button[aria-current="date"]:after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--blue);
+  position: absolute;
+  bottom: 2px;
+}
+.oi .days button[aria-pressed="true"] {
+  color: white;
+  background: var(--blue);
+}
+.oi .days button[aria-current="date"][aria-pressed="true"]:after {
+  background: white;
+}
+.oi .clockRow {
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+}
+.oi .clockRow > span {
+  font-size: 0.87rem;
+  margin-right: auto;
+  color: #485e7a;
+  gap: 6px;
+}
+.oi .clockPart {
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  background: #f7f9fc;
+  padding: 2px;
+  width: 72px;
+}
+.oi .clockPart:focus-within {
+  border-color: #75a2ff;
+  box-shadow: var(--focus-ring);
+}
+.oi .stack .clockPart input:not([type="hidden"]),
+.oi .stack .clockPart input:not([type="hidden"]):focus {
+  font-size: 1.1rem;
+  width: 40px;
+  font-weight: 630;
+  text-align: center;
+  border: none;
+  box-shadow: none;
+  min-height: 0;
+  outline: none;
+  background: none;
+  padding: 2px;
+}
+.oi .clockPart > div {
+  display: grid;
+}
+.oi .clockPart button {
+  border-radius: 5px;
+  background: none;
+  width: 25px;
+  height: 18px;
+  color: #526580;
+}
+.oi .clockPart button:first-child svg {
+  transform: rotate(180deg);
+}
+.oi .calResult {
+  font-size: 0.81rem;
+  color: var(--muted);
+  padding-block: 8px 14px;
+  text-align: right;
+}
+.oi .calFoot {
+  justify-content: flex-end;
+  gap: 9px;
+}
+.oi .calFoot .clearDate {
+  margin-right: auto;
+  color: #50627e;
+  font-size: 0.89rem;
+}
+.oi .calFoot :is(.soft, .primary) {
+  font-size: 0.91rem;
+  min-height: 39px;
+  padding: 8px 20px;
+}
+.oi.adminPage {
+  width: min(560px, calc(100vw - 32px));
+  margin: 30px auto 54px;
+}
+.oi.adminPage .brand {
+  margin-bottom: 22px;
+}
+.authbox :where(button, a) {
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font-weight: 580;
+  color: var(--blue);
+  border: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #eff5ff;
+}
+.authbox .authAction {
+  background: var(--blue);
+  color: #fff;
+  min-height: 44px;
+  width: 100%;
+  transition: background 0.16s;
+}
+.authbox .authAction:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.authbox .authActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.authbox .authActions a {
+  flex: none;
+}
+.authbox dl {
+  background: var(--control-fill);
+  border-radius: 13px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto 1fr;
+  font-size: 0.94rem;
+}
+.authbox dd {
+  text-align: right;
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.authbox dt {
+  color: var(--muted);
+}
+.authbox h1 {
+  font-size: 1.4rem;
+  margin: 0 0 20px;
+}
+.authbox [role="alert"] {
+  color: var(--red);
+}
+.authbox pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) {
+  .oi .pickTrigger:hover,
+  .oi .dateTrigger:hover,
+  .oi .oiStep:hover,
+  .oi .stack textarea:hover,
+  .oi .stack input:not(:focus):not([type="hidden"]):hover {
+    border-color: #abc2e7;
+  }
+  .oi .oiStep button:enabled:hover,
+  .oi .days button:enabled:not([aria-pressed="true"]):hover,
+  .oi .calNav button:enabled:hover,
+  .oi .clockPart button:hover,
+  .oi .sheetHead .icon:hover {
+    background: #e8f1ff;
+    color: var(--blue);
+  }
+  .authbox .authAction:enabled:hover {
+    background: #0d4fd8;
+  }
+}
+@media (max-width: 860px) {
+  .oi .sortPick .pickTrigger {
+    min-height: 36px;
+    padding: 7px 10px;
+    gap: 7px;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 540px) {
+  .oi .sheetShell {
+    --head: 58px;
+    --modalH: calc(100dvh - 26px);
+  }
+  .oi .dialogbox {
+    padding: 16px;
+  }
+  .oi .sheetHead {
+    padding: 0 13px 0 16px;
+  }
+  .oi .oiSheet {
+    border-radius: 17px;
+  }
+  .oi .stack {
+    gap: 14px;
+  }
+  .oi .datePair {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .oi .datePair .controlField {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .oi .datePair .controlLabel {
+    max-width: 6.4rem;
+  }
+  .oi .datePair .controlLabel span {
+    font-size: 0.74rem;
+    margin-left: 4px;
+  }
+  .oi .dateTrigger {
+    width: clamp(164px, 52vw, 218px);
+    padding-inline: 9px;
+    font-size: 0.86rem;
+    gap: 6px;
+  }
+  .oi .pickOption {
+    min-height: 43px;
+  }
+  .oi .search input,
+  .oi .playerSearch input,
+  .oi .stack :is(input:not([type="hidden"]), textarea) {
+    font-size: 1rem;
+  }
+  .oi .field .oiStep {
+    min-width: 142px;
+    grid-template-columns: 33px 1fr 33px;
+  }
+}
+@media (max-width: 359px) {
+  .oi .datePair .controlLabel span {
+    display: block;
+    margin: 0;
+  }
+  .oi .clockPart {
+    width: 64px;
+  }
+  .oi .clockRow > span svg {
+    display: none;
+  }
+  .oi .field .oiStep {
+    min-width: 130px;
+  }
+  .oi .dialogbox {
+    padding-inline: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oiRail,
+  .oiRail span:before,
+  .oi .examPref input[role="switch"]:before,
+  .oi .stack :is(input, textarea),
+  .oi .field > input,
+  .oi .pickTrigger,
+  .oi .dateTrigger,
+  .oi .oiStep {
+    transition: none;
+  }
+  .oi
+    :is(
+      .icon,
+      .primary,
+      .soft,
+      .oiStep button,
+      .calNav button,
+      .days button
+    ):active:not(:disabled) {
+    transform: none;
+  }
+}
+.oi :is(.row, .field):has(> .formWarning) {
+  flex-wrap: wrap;
+}
+.oi .stack > .row:has(> .formWarning) input {
+  flex: 1;
+}
+.oi .stack .formWarning[role="alert"] {
+  margin: 0;
+}
+.oi .stack .oiStep input[aria-invalid="true"] {
+  box-shadow: none;
+}
+.oi .stack label:has(> .formWarning) {
+  gap: 8px;
+}

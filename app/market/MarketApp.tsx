@@ -9,7 +9,9 @@ import {
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Comparison } from "./Comparison";
+import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
+import { PageChrome, Sheet, CategoryNav } from "./Surface";
 import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
 import {
   type Action,
@@ -46,7 +48,7 @@ function Star({ active, change }: { active: boolean; change: () => void }) {
       onClick={change}
       className={"icon star " + (active ? "saved" : "")}
       aria-label={active ? "移出收藏" : "收藏市场"}
-      title={active ? "移出收藏" : "收藏市场"}
+      data-tip={active ? "移出收藏" : "收藏市场"}
     >
       <Icon name="bookmark" size={17} solid={active} />
     </button>
@@ -55,7 +57,7 @@ function Star({ active, change }: { active: boolean; change: () => void }) {
 function DateLine({ m, now }: { m: Market; now: number }) {
   const d = timeText(m.deadline);
   return (
-    <span className="inline" title={d + " 北京时间"}>
+    <span className="inline" data-tip={d + " 北京时间"}>
       <Icon name="clock" size={14} />
       {status(m, now) === "进行中"
         ? Number(d.slice(5, 7)) + "月" + Number(d.slice(8, 10)) + "日截止"
@@ -154,7 +156,7 @@ function History({ c, now }: { c: Choice; now: number }) {
         <div className="quote">
           <b>{pct(c.price)}</b>
           <span
-            title="所选区间变化（百分点）"
+            data-tip="所选区间变化（百分点）"
             className={delta >= 0 ? "green" : "red"}
           >
             {delta === 0
@@ -270,7 +272,7 @@ function Featured({
               <span className="place">{i + 1}</span>
               <Badge category={v.category} index={+v.id} size={33} />
               <div className="grow">
-                <strong title={v.title}>{shortTitle(v)}</strong>
+                <strong data-tip={v.title}>{shortTitle(v)}</strong>
                 <small>{compact(v.volume)} 金牌成交额</small>
               </div>
               <Trend points={v.choices[0].history.slice(-45)} mini />
@@ -280,41 +282,6 @@ function Featured({
         </div>
       </section>
     </div>
-  );
-}
-function Sheet({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <div className="dialogbox">
-        <div className="row">
-          <h2>{title}</h2>
-          <button className="icon" aria-label="关闭" onClick={close}>
-            <Icon name="close" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </dialog>
   );
 }
 function readView(book: Book, search: string, eventId?: string) {
@@ -637,6 +604,7 @@ export function MarketApp({
   }
   return (
     <div className="oi" onClick={follow}>
+      {book.preview && <PageChrome />}
       <header>
         <div className="wrap top">
           <div className="brandEnd">
@@ -651,6 +619,8 @@ export function MarketApp({
             <Icon name="search" size={20} />
             <input
               ref={input}
+              autoComplete="off"
+              spellCheck="false"
               placeholder="搜索赛事或关键词"
               aria-label="搜索市场"
               value={query}
@@ -722,7 +692,7 @@ export function MarketApp({
                 <button
                   aria-label="账户菜单"
                   className="avatar"
-                  title={viewer.name}
+                  data-tip={viewer.name}
                   onClick={() => dialog("account")}
                 >
                   {viewer.name[0]?.toUpperCase()}
@@ -747,7 +717,7 @@ export function MarketApp({
             )}
           </div>
         </div>
-        <nav className="wrap nav">
+        <CategoryNav>
           {["热门", "资产榜", ...categories, "收藏"].map((x) => (
             <button
               key={x}
@@ -768,7 +738,7 @@ export function MarketApp({
             <Icon name="book" size={16} />
             玩法说明
           </button>
-        </nav>
+        </CategoryNav>
       </header>
       <main className="wrap">
         {mode === "home" ? (
@@ -792,21 +762,18 @@ export function MarketApp({
                 ))}
               </div>
               <div className="tools">
-                <label className="select">
-                  <Icon name="sort" size={16} />
-                  <select
-                    aria-label="排序方式"
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
-                  >
-                    {["默认排序", "成交额最高", "即将截止", "最新发布"].map(
-                      (o) => (
-                        <option key={o}>{o}</option>
-                      ),
-                    )}
-                  </select>
-                  <Icon name="down" size={14} />
-                </label>
+                <Pick
+                  compact
+                  label="排序方式"
+                  value={sort}
+                  change={setSort}
+                  options={choicesFor([
+                    "默认排序",
+                    "成交额最高",
+                    "即将截止",
+                    "最新发布",
+                  ])}
+                />
                 {viewer?.admin && (
                   <button className="primary" onClick={() => dialog("create")}>
                     <Icon name="plus" size={18} />
@@ -991,7 +958,7 @@ export function MarketApp({
               <aside>
                 <OrderPanel
                   {...actions}
-                  key={m.id}
+                  key={"trade-" + m.id}
                   choice={choice}
                   choose={choose}
                   hint={priceHint}
@@ -1001,7 +968,12 @@ export function MarketApp({
                   openSettle={() => dialog("settle")}
                 />
                 {viewer && (
-                  <Orders key={m.id} {...actions} book={book} current={m} />
+                  <Orders
+                    key={"orders-" + m.id}
+                    {...actions}
+                    book={book}
+                    current={m}
+                  />
                 )}
               </aside>
             </div>
@@ -1124,7 +1096,7 @@ export function MarketApp({
             </div>
           )}
           {m && modal === "set" && (
-            <form
+            <MarketForm
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1142,25 +1114,25 @@ export function MarketApp({
                 每套包含全部 {m.choices.length} 个选项各一份。拆分需要 1,000
                 金牌，合并一套返还 1,000 金牌。
               </p>
-              <select name="direction" aria-label="管理方式">
-                <option value="1">拆分金牌，获取份额</option>
-                <option value="-1">合并份额，取回金牌</option>
-              </select>
-              <label>
-                套数
-                <input
-                  type="number"
-                  name="quantity"
-                  required
-                  defaultValue={1}
-                  min="1"
-                  max="1000000"
+              <div className="controlField">
+                <div className="controlLabel">管理方式</div>
+                <Pick
+                  name="direction"
+                  label="管理方式"
+                  options={[
+                    { key: "1", text: "拆分金牌，获取份额" },
+                    { key: "-1", text: "合并份额，取回金牌" },
+                  ]}
                 />
-              </label>
+              </div>
+              <div className="controlField">
+                <div className="controlLabel">套数</div>
+                <Stepper name="quantity" min={1} max={1000000} label="套数" />
+              </div>
               <button className="primary" disabled={busy}>
                 确认兑换
               </button>
-            </form>
+            </MarketForm>
           )}
           {m && modal === "settle" && selected && (
             <div className="stack">

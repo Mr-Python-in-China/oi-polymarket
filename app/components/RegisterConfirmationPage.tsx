@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, App } from "antd";
-import type { FC } from "react";
+import { useState, type FC } from "react";
 import {
   useLinkClickHandler,
   useNavigate,
@@ -18,8 +17,12 @@ const RegisterConfirmationPage: FC<{
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const toLoginPage = useLinkClickHandler("/login");
-  const { message } = App.useApp();
+  const [failed, fail] = useState(false);
+  const [busy, setBusy] = useState(false);
   const onConfirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    fail(false);
     try {
       await confirmRegister();
       const to = searchParams.get("to") ?? "/";
@@ -32,24 +35,40 @@ const RegisterConfirmationPage: FC<{
           : "/",
       );
     } catch (e) {
-      message.error("注册失败");
+      fail(true);
+      setBusy(false);
       console.error("Failed to confirm register", e);
     }
   };
   return (
     <div className="authbox">
       <h1>确认注册</h1>
-      <p>Codeforces 用户名: {codeforcesHandle}</p>
-      <p>Rating: {codeforcesRating}</p>
-      <p>初始金牌数: {initialMoney}</p>
+      <dl>
+        <dt>Codeforces 用户名</dt>
+        <dd>{codeforcesHandle}</dd>
+        <dt>Rating</dt>
+        <dd>{codeforcesRating}</dd>
+        <dt>初始金牌数</dt>
+        <dd>{initialMoney}</dd>
+      </dl>
       <p>
         金牌是该网站的虚拟货币。你的初始金牌数与你的 Codeforces Rating
         相关。你确定要注册吗？
       </p>
-      <Button type="primary" onClick={onConfirm}>
-        确认
-      </Button>
-      <Button onClick={toLoginPage}>取消</Button>
+      {failed && <p role="alert">注册失败，请重试。</p>}
+      <div className="authActions">
+        <button
+          className="authAction"
+          type="button"
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {busy ? "注册中…" : "确认注册"}
+        </button>
+        <a href="/login" onClick={toLoginPage}>
+          取消
+        </a>
+      </div>
     </div>
   );
 };
