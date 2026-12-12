@@ -3,6 +3,10 @@ import { useId, useState } from "react";
 import { type Point, pct, timeText } from "./types";
 const paths = {
   search: "M20.5 20.5l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
+  trophy:
+    "M6 3h12v5a6 6 0 0 1-12 0V3Z M6 5H2a6 6 0 0 0 5 6 M18 5h4a6 6 0 0 1-5 6 M12 14v4m-4 3h8l-1-3H9Z",
+  target:
+    "M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   up: "M2 17l7-7 5 4 8-9 M15 5h7v7",
   bookmark: "M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z",
   plus: "M12 5v14 M5 12h14",

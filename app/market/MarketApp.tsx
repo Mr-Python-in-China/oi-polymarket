@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
+import { Leaderboard } from "./Leaderboard";
 import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
 import {
   type Action,
@@ -326,6 +327,7 @@ export function MarketApp({
       if (Number.isInteger(n) && m.choices[n]) setChoice(n);
     }
     if (p.has("portfolio")) setMode("portfolio");
+    if (p.has("leaderboard")) setMode("leaderboard");
     if (p.has("create") && viewer?.admin) setModal("create");
     if (p.has("q")) setQuery(p.get("q") ?? "");
     if (p.has("category")) setCategory(p.get("category") ?? "热门");
@@ -394,6 +396,17 @@ export function MarketApp({
     setError("");
     history.replaceState(null, "", "/");
   }
+  function leaderboard() {
+    if (eventId) {
+      location.assign("/?leaderboard=1");
+      return;
+    }
+    setMode("leaderboard");
+    setQuery("");
+    setError("");
+    history.replaceState(null, "", "/?leaderboard=1");
+    window.scrollTo(0, 0);
+  }
   function portfolio() {
     if (!viewer) {
       location.assign("/login");
@@ -404,6 +417,7 @@ export function MarketApp({
       return;
     }
     setMode("portfolio");
+    window.scrollTo(0, 0);
     setQuery("");
     setError("");
     history.replaceState(null, "", "/?portfolio=1");
@@ -505,6 +519,7 @@ export function MarketApp({
               onChange={(e) => {
                 setQuery(e.target.value);
                 if (!eventId) {
+                  if (mode !== "home") history.replaceState(null, "", "/");
                   setMode("home");
                   setCategory("热门");
                   setFilter("全部");
@@ -579,7 +594,13 @@ export function MarketApp({
                 className="primary"
                 href={
                   "/login?redirectTo=" +
-                  encodeURIComponent(eventId ? "/event/" + eventId : "/")
+                  encodeURIComponent(
+                    eventId
+                      ? "/event/" + eventId
+                      : mode === "leaderboard"
+                        ? "/?leaderboard=1"
+                        : "/",
+                  )
                 }
               >
                 登录
@@ -588,13 +609,18 @@ export function MarketApp({
           </div>
         </div>
         <nav className="wrap nav">
-          {["热门", ...categories, "收藏"].map((x) => (
+          {["热门", "资产榜", ...categories, "收藏"].map((x) => (
             <button
               key={x}
-              onClick={() => home(x)}
-              aria-pressed={mode === "home" && category === x}
+              onClick={() => (x === "资产榜" ? leaderboard() : home(x))}
+              aria-pressed={
+                x === "资产榜"
+                  ? mode === "leaderboard"
+                  : mode === "home" && category === x
+              }
             >
               {x === "热门" && <Icon name="up" />}
+              {x === "资产榜" && <Icon name="trophy" size={17} />}
               {x === "收藏" && <Icon name="bookmark" size={16} />}
               {x}
             </button>
@@ -688,8 +714,10 @@ export function MarketApp({
               </button>
             )}
           </>
-        ) : mode === "portfolio" ? (
-          <Portfolio {...actions} book={book} />
+        ) : mode === "leaderboard" ? (
+          <Leaderboard book={book} portfolio={portfolio} />
+        ) : mode === "portfolio" && viewer ? (
+          <Portfolio {...actions} book={book} leaderboard={leaderboard} />
         ) : m && selected ? (
           <>
             <div className="crumb">
@@ -903,6 +931,10 @@ export function MarketApp({
                 在市场中使用 1,000
                 金牌拆分一套份额，每个选项各获得一份，然后单独卖出。截止前可以将完整的一套合并回
                 1,000 金牌。
+              </p>
+              <h3>资产榜</h3>
+              <p>
+                按总资产或收益率比较成绩。登录后可查看选手名、总资产和收益率。个人持仓、挂单和可用余额仅对本人可见。
               </p>
               <h3>结算</h3>
               <p>

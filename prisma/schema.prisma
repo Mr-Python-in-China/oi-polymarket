@@ -26,6 +26,7 @@ model User {
   createdAt     DateTime @default(now())
   role          UserRole @default(USER)
   money         BigInt
+  initialMoney  BigInt?
 
   positions Position[]
   requests  MarketRequest[]

@@ -34,6 +34,7 @@ const make = async (role: "USER" | "ADMIN") => {
         .padEnd(256, "0"),
       role,
       money: 20000000n,
+      initialMoney: 20000000n,
     },
   });
   ids.push(u.id);
@@ -91,7 +92,25 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     quantity: 5,
   });
   expect(sale.book!.orders[0].state).toBe("OPEN");
+  expect(sale.book!.standings.find((row) => row.me)).toEqual({
+    name: admin.username,
+    assets: 20000000,
+    rate: 0,
+    me: true,
+  });
   auth.actor = member;
+  const bid = await cmd("order", {
+    choice,
+    side: "BUY",
+    price: 510,
+    quantity: 2,
+  });
+  expect(bid.book!.viewer!.balance).toBe(19998980);
+  expect(bid.book!.standings.find((row) => row.me)?.assets).toBe(20000000);
+  const cancelled = await cmd("cancel", { id: bid.book!.orders[0].id });
+  expect(cancelled.book!.standings.find((row) => row.me)?.assets).toBe(
+    20000000,
+  );
   const order = await cmd("order", {
     choice,
     side: "BUY",
@@ -99,7 +118,11 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     quantity: 3,
   });
   expect(order.book!.viewer!.balance).toBe(19998050);
-  expect(order.book!.orders).toHaveLength(1);
+  expect(order.book!.orders).toHaveLength(2);
+  expect(
+    order.book!.standings.find((row) => row.name === admin.username),
+  ).toEqual({ name: admin.username, assets: 20000000, rate: 0, me: false });
+  expect(order.book!.standings.find((row) => row.me)?.assets).toBe(20000000);
   const m = order.book!.markets.find((m) => m.id === event)!;
   expect(m.choices[0]).toMatchObject({
     price: 650,
@@ -125,10 +148,24 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
       ?.winner,
   ).toBe(choice);
   auth.actor = member;
-  expect((await marketAction()).book!.viewer!.balance).toBe(20001050);
+  const settled = (await marketAction()).book!;
+  expect(settled.viewer!.balance).toBe(20001050);
+  expect(settled.standings.find((row) => row.me)).toEqual({
+    name: member.username,
+    assets: 20001050,
+    rate: 0.00525,
+    me: true,
+  });
+  expect(settled.standings.find((row) => row.name === admin.username)).toEqual({
+    name: admin.username,
+    assets: 19998950,
+    rate: -0.00525,
+    me: false,
+  });
   auth.actor = undefined;
   const guest = (await marketAction()).book!;
   expect(guest.orders).toEqual([]);
+  expect(guest.standings).toEqual([]);
   expect(guest.viewer).toBeNull();
   expect(JSON.stringify(guest)).not.toContain(member.username);
 });

@@ -1,10 +1,74 @@
 import "server-only";
+import type { Prisma } from "~prisma/client";
+
 import prisma from "~/db";
 import { getUser } from "~/utils/getUser";
 
-import type { Book, Point, Level, Side } from "./types";
+import type { Book, Market, Point, Level, Side, Standing } from "./types";
+import { score, valueMarket } from "./valuation";
 
-// Return aggregated quotes, never other people's orders or identity information.
+// Only handles and aggregate performance leave this function. Use the same
+// transaction as the order book so that a fill cannot be counted twice.
+async function standings(
+  tx: Prisma.TransactionClient,
+  markets: Market[],
+  who: bigint,
+): Promise<Standing[]> {
+  const users = await tx.$queryRaw<
+    {
+      id: bigint;
+      username: string;
+      cash: bigint;
+      initialMoney: bigint | null;
+    }[]
+  >`
+    WITH frozen AS (
+      SELECT "userId", SUM(price * "remainingQuantity") AS amount
+      FROM "Order" WHERE backed AND side='BUY' AND status IN ('OPEN','PARTIALLY_FILLED')
+      GROUP BY "userId"
+    )
+    SELECT u.id, u.username, u."initialMoney",
+      (u.money + COALESCE(frozen.amount,0))::bigint AS cash
+    FROM "User" u LEFT JOIN frozen ON frozen."userId"=u.id`;
+  const inventory = await tx.$queryRaw<
+    {
+      uid: bigint;
+      eid: bigint;
+      quantities: Record<string, number>;
+    }[]
+  >`
+    WITH held AS (
+      SELECT "userId","choiceId",quantity FROM "Position" WHERE quantity>0
+      UNION ALL
+      SELECT "userId","choiceId","remainingQuantity" FROM "Order"
+      WHERE backed AND side='SELL' AND status IN ('OPEN','PARTIALLY_FILLED')
+    ), combined AS (
+      SELECT "userId","choiceId",SUM(quantity) AS quantity FROM held GROUP BY 1,2
+    )
+    SELECT h."userId" AS uid,c."eventId" AS eid,
+      jsonb_object_agg(h."choiceId"::text,h.quantity) AS quantities
+    FROM combined h JOIN "Choice" c ON c.id=h."choiceId"
+    GROUP BY 1,2`;
+  const byEvent = new Map(markets.map((m) => [m.id, m]));
+  const values = new Map<bigint, number>();
+  for (const { uid, eid, quantities } of inventory) {
+    const market = byEvent.get(String(eid));
+    if (!market) continue;
+    const lines = valueMarket(market, new Map(Object.entries(quantities)));
+    let value = values.get(uid) ?? 0;
+    for (const amount of lines.values()) value += amount;
+    values.set(uid, value);
+  }
+  return users.map((u) =>
+    score(
+      u.username,
+      Number(u.cash) + (values.get(u.id) ?? 0),
+      u.initialMoney === null ? null : Number(u.initialMoney),
+      u.id === who,
+    ),
+  );
+}
+
 export async function readBook(): Promise<Book> {
   const actor = await getUser();
   const who = actor?.id ?? 0n;
@@ -78,6 +142,7 @@ export async function readBook(): Promise<Book> {
         : [];
       return {
         markets,
+        standings: user ? await standings(tx, markets, who) : [],
         viewer: user
           ? {
               name: user.username,
