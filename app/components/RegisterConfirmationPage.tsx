@@ -22,14 +22,22 @@ const RegisterConfirmationPage: FC<{
   const onConfirm = async () => {
     try {
       await confirmRegister();
-      navigate(searchParams.get("to") ?? "/");
+      const to = searchParams.get("to") ?? "/";
+      navigate(
+        to.startsWith("/") &&
+          !to.startsWith("//") &&
+          !to.includes("\\") &&
+          new URL(to, location.href).origin === location.origin
+          ? to
+          : "/",
+      );
     } catch (e) {
       message.error("注册失败");
       console.error("Failed to confirm register", e);
     }
   };
   return (
-    <div>
+    <div className="authbox">
       <h1>确认注册</h1>
       <p>Codeforces 用户名: {codeforcesHandle}</p>
       <p>Rating: {codeforcesRating}</p>

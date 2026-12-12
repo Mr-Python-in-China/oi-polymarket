@@ -1,0 +1,94 @@
+export type Side = "BUY" | "SELL";
+export type Point = [number, number];
+export type Level = [Side, number, number];
+export interface Choice {
+  id: string;
+  title: string;
+  price: number | null;
+  history: Point[];
+  held: number;
+  levels: Level[];
+}
+export interface Market {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  deadline: number;
+  winner: string | null;
+  choices: Choice[];
+  volume: number;
+  sample?: boolean;
+}
+export interface Order {
+  id: string;
+  event: string;
+  choice: string;
+  side: Side;
+  price: number;
+  quantity: number;
+  remaining: number;
+  state: string;
+  time: number;
+}
+export interface Book {
+  markets: Market[];
+  viewer: { name: string; admin: boolean; balance: number } | null;
+  orders: Order[];
+  preview?: boolean;
+  now: number;
+}
+export const categories = [
+  "Codeforces",
+  "AtCoder",
+  "NOI",
+  "ICPC",
+  "训练赛",
+  "其他",
+];
+export type Action = (
+  | {
+      kind: "order";
+      event: string;
+      choice: string;
+      side: Side;
+      price: number;
+      quantity: number;
+    }
+  | { kind: "set"; event: string; quantity: number }
+  | { kind: "cancel"; id: string }
+  | { kind: "settle"; event: string; choice: string }
+  | {
+      kind: "create";
+      category: string;
+      title: string;
+      description: string;
+      deadline: number;
+      choices: string[];
+    }
+) & { key?: string };
+export type ResponseData = {
+  book?: Book;
+  error?: string;
+  message?: string;
+  created?: string;
+};
+export type Execute = (command?: Action) => Promise<ResponseData>;
+export const openOrder = (o: Order) =>
+  o.state === "OPEN" || o.state === "PARTIALLY_FILLED";
+export const pct = (price: number | null) =>
+  price == null ? "—" : Number((price / 10).toFixed(1)) + "%";
+export const number = (amount: number) =>
+  amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
+export const compact = (n: number) =>
+  n >= 1e8
+    ? number(n / 1e8) + "亿"
+    : n >= 1e4
+      ? number(n / 1e4) + "万"
+      : number(n);
+export const timeText = (t: number) =>
+  new Date(t + 28800000)
+    .toISOString()
+    .slice(0, 16)
+    .replace("T", " ")
+    .replaceAll("-", "/");

@@ -27,20 +27,26 @@ model User {
   role          UserRole @default(USER)
   money         BigInt
 
-  events Event[]
-  orders Order[]
+  positions Position[]
+  requests  MarketRequest[]
+  events    Event[]
+  orders    Order[]
 }
 
 model Event {
-  id          BigInt   @id @default(autoincrement())
+  id          BigInt    @id @default(autoincrement())
   title       String
   description String
   lockAt      DateTime
+  category    String    @default("其他")
+  winnerId    BigInt?
+  settledAt   DateTime?
+  winner      Choice?   @relation("Winner", fields: [winnerId, id], references: [id, eventId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
   choices     Choice[]
   orders      Order[]
   createById  BigInt
-  createBy    User     @relation(fields: [createById], references: [id])
-  createdAt   DateTime @default(now())
+  createBy    User      @relation(fields: [createById], references: [id])
+  createdAt   DateTime  @default(now())
 }
 
 model Choice {
@@ -49,6 +55,9 @@ model Choice {
   eventId BigInt
   event   Event   @relation(fields: [eventId], references: [id])
   orders  Order[]
+
+  wins      Event[]    @relation("Winner")
+  positions Position[]
 
   @@unique([id, eventId])
   @@index([eventId])
@@ -63,6 +72,7 @@ enum OrderStatus {
   OPEN
   PARTIALLY_FILLED
   FILLED
+  CANCELLED
 }
 
 model Order {
@@ -81,10 +91,12 @@ model Order {
   idempotencyKey    String      @db.VarChar(128)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @default(now())
+  backed            Boolean     @default(true)
   makerTrades       Trade[]     @relation("Maker")
   takerTrades       Trade[]     @relation("Taker")
 
   @@unique([userId, idempotencyKey])
+  @@index([userId, status])
   @@index([choiceId, side, price, id])
 }
 
@@ -108,4 +120,24 @@ model Session {
   expires DateTime?
 
   @@index([expires])
+}
+
+model Position {
+  userId   BigInt
+  choiceId BigInt
+  quantity BigInt
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  choice   Choice @relation(fields: [choiceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, choiceId])
+  @@index([choiceId])
+}
+
+model MarketRequest {
+  userId     BigInt
+  requestKey String @db.VarChar(128)
+  payload    Json
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, requestKey])
 }

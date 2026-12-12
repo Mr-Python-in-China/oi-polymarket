@@ -8,7 +8,14 @@ import { getUser } from "~/utils/getUser";
 import type { Route } from "./+types/login";
 
 export const loader = async ({ url }: Route.LoaderArgs) => {
-  const redirectTo = url.searchParams.get("redirectTo") ?? "/";
+  const target = url.searchParams.get("redirectTo") ?? "/";
+  const redirectTo =
+    target.startsWith("/") &&
+    !target.startsWith("//") &&
+    !target.includes("\\") &&
+    new URL(target, url).origin === url.origin
+      ? target
+      : "/";
   const user = await getUser();
   if (user) throw redirect(redirectTo, { status: 302 });
   const oauthNonce = crypto.randomUUID();
@@ -20,8 +27,14 @@ export const ServerComponent: FC<Route.ServerComponentProps> = ({
   loaderData: { oauthNonce, redirectTo },
 }) => {
   const clientId = process.env.CODEFORCES_OAUTH_CLIENT_ID;
-  if (!clientId) {
-    throw new Error("CODEFORCES_OAUTH_CLIENT_ID is not configured");
+  if (!clientId || !process.env.CODEFORCES_OAUTH_CLIENT_SECRET) {
+    return (
+      <div className="authbox">
+        <h1>登录暂未开放</h1>
+        <p>管理员尚未配置 Codeforces 授权。你仍可查看市场和成交行情。</p>
+        <a href="/">返回市场</a>
+      </div>
+    );
   }
 
   return (

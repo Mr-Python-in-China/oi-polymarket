@@ -12,7 +12,7 @@ const dataZ = z.object({
   choiceId: positiveId,
   side: z.enum(["BUY", "SELL"]),
   price: z.number().int().min(0).max(1000),
-  quantity: positiveId,
+  quantity: positiveId.max(1000000n),
   idempotencyKey: z.string().trim().min(1).max(128),
 });
 

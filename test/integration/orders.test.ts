@@ -24,6 +24,7 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 let actorId: bigint;
+let sellerId: bigint;
 const eventIds: bigint[] = [];
 
 beforeAll(async () => {
@@ -41,18 +42,33 @@ beforeAll(async () => {
     },
   });
   actorId = user.id;
+  const seller = await prisma.user.create({
+    data: {
+      username: "maker-" + randomUUID(),
+      avatar: "test",
+      codeforcesSub: user.codeforcesSub.slice(0, -1) + "1",
+      money: 10000000n,
+    },
+  });
+  sellerId = seller.id;
   context.actor = user;
 });
 
 afterAll(async () => {
   if (actorId !== undefined) {
     await prisma.trade.deleteMany({
-      where: { takerOrder: { userId: actorId } },
+      where: { takerOrder: { eventId: { in: eventIds } } },
     });
-    await prisma.order.deleteMany({ where: { userId: actorId } });
+    await prisma.order.deleteMany({ where: { eventId: { in: eventIds } } });
+    await prisma.event.updateMany({
+      where: { id: { in: eventIds } },
+      data: { settledAt: null, winnerId: null },
+    });
     await prisma.choice.deleteMany({ where: { eventId: { in: eventIds } } });
     await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
-    await prisma.user.delete({ where: { id: actorId } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [actorId, sellerId] } },
+    });
   }
   await prisma.$disconnect();
 });
@@ -70,6 +86,7 @@ async function fixture() {
   });
   eventIds.push(event.id);
   const choiceId = event.choices[0]!.id;
+  await prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${100n},${randomUUID()})`;
   const order = async (
     side: "BUY" | "SELL",
     price: number,
@@ -77,7 +94,15 @@ async function fixture() {
     key = randomUUID(),
   ) => {
     const [result] = await prisma.$queryRawTyped(
-      query(actorId, event.id, choiceId, side, price, quantity, key),
+      query(
+        side === "SELL" ? sellerId : actorId,
+        event.id,
+        choiceId,
+        side,
+        price,
+        quantity,
+        key,
+      ),
     );
     return result!;
   };
@@ -187,5 +212,90 @@ describe("SQL order matching", () => {
     context.actor = undefined;
     await expect(submitOrder({})).rejects.toThrow("Permission denied");
     context.actor = { id: actorId };
+  });
+});
+describe("funded orders", () => {
+  const money = async (id: bigint) =>
+    (await prisma.user.findUniqueOrThrow({ where: { id } })).money;
+  const count = async (userId: bigint, choiceId: bigint) =>
+    (
+      await prisma.position.findUnique({
+        where: { userId_choiceId: { userId, choiceId } },
+      })
+    )?.quantity ?? 0n;
+  it("reserves cash and shares, refunds improvement, cancels just the remainder once", async () => {
+    const { order, choiceId } = await fixture();
+    const cash = await money(actorId),
+      before = await money(sellerId);
+    const sell = await order("SELL", 600, 5n);
+    expect(await count(sellerId, choiceId)).toBe(95n);
+    await order("BUY", 650, 3n);
+    expect(await money(actorId)).toBe(cash - 1800n);
+    expect(await money(sellerId)).toBe(before + 1800n);
+    expect(await count(actorId, choiceId)).toBe(3n);
+    await expect(
+      prisma.$executeRaw`SELECT cancel_order(${actorId},${sell.id})`,
+    ).rejects.toThrow("Permission denied");
+    for (let i = 0; i < 2; i++)
+      await prisma.$executeRaw`SELECT cancel_order(${sellerId},${sell.id})`;
+    expect(await count(sellerId, choiceId)).toBe(97n);
+    const bid = await order("BUY", 680, 2n);
+    expect(await money(actorId)).toBe(cash - 3160n);
+    await prisma.$executeRaw`SELECT cancel_order(${actorId},${bid.id})`;
+    expect(await money(actorId)).toBe(cash - 1800n);
+    expect(await count(actorId, choiceId)).toBe(3n);
+  });
+  it("rejects overspending, naked selling and self fills", async () => {
+    const { order, event, choiceId } = await fixture();
+    await expect(order("BUY", 1000, 1000000n)).rejects.toThrow(
+      "Insufficient balance",
+    );
+    await expect(order("SELL", 100, 101n)).rejects.toThrow(
+      "Insufficient holdings",
+    );
+    await order("SELL", 400, 1n);
+    const [same] = await prisma.$queryRawTyped(
+      query(sellerId, event.id, choiceId, "BUY", 400, 1n, randomUUID()),
+    );
+    expect(same?.status).toBe("OPEN");
+  });
+  it("conserves complete sets, including retried merges", async () => {
+    const { event, choiceId } = await fixture();
+    const key = randomUUID();
+    const before = await money(sellerId);
+    for (let i = 0; i < 2; i++)
+      await prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${-80n},${key})`;
+    expect(await money(sellerId)).toBe(before + 80000n);
+    expect(await count(sellerId, choiceId)).toBe(20n);
+    await expect(
+      prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${-21n},${randomUUID()})`,
+    ).rejects.toThrow("Insufficient holdings");
+  });
+  it("only settles after close, authorizes the administrator and pays winners once", async () => {
+    const { order, event, choiceId } = await fixture();
+    const before = await money(actorId);
+    const resolve = () =>
+      prisma.$executeRaw`SELECT settle_event(${actorId},${event.id},${choiceId})`;
+    await order("SELL", 200, 4n);
+    await order("BUY", 220, 3n);
+    await order("BUY", 100, 5n);
+    await expect(resolve()).rejects.toThrow("Permission denied");
+    await prisma.user.update({
+      where: { id: actorId },
+      data: { role: "ADMIN" },
+    });
+    await expect(resolve()).rejects.toThrow("Still open");
+    await prisma.event.update({
+      where: { id: event.id },
+      data: { lockAt: new Date(0) },
+    });
+    await Promise.all([resolve(), resolve()]);
+    expect(await money(actorId)).toBe(before - 600n + 3000n);
+    expect(await count(actorId, choiceId)).toBe(0n);
+    expect(
+      await prisma.order.count({
+        where: { eventId: event.id, status: "CANCELLED" },
+      }),
+    ).toBe(2);
   });
 });

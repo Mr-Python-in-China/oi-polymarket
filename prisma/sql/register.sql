@@ -22,4 +22,6 @@ SELECT $1,
            ELSE 'USER'::"UserRole"
        END
 FROM get_lock
-CROSS JOIN is_first_check RETURNING "id";
+CROSS JOIN is_first_check
+ON CONFLICT ("codeforcesSub") DO UPDATE SET "avatar"=EXCLUDED."avatar", "username"=EXCLUDED."username"
+RETURNING "id";
