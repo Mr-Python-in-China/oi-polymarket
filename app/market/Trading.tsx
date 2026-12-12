@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { Badge, Coin, Icon } from "./art";
+import { DateField } from "./Calendar";
+import { choicesFor, MarketForm, Pick, Stepper, RulesInput } from "./Fields";
 import {
   categories,
   openOrder,
@@ -178,7 +180,7 @@ export function OrderPanel({
           )}
         </div>
       ) : (
-        <form
+        <MarketForm
           onSubmit={(e) => {
             e.preventDefault();
             if (user && !busy && !insufficient && !unpriced)
@@ -192,34 +194,30 @@ export function OrderPanel({
               });
           }}
         >
-          <label className="field">
-            限价 <span>金牌 / 份</span>
-            <input
-              type="number"
-              required
-              min="0"
-              max="1000"
-              step="1"
-              inputMode="numeric"
-              aria-label="限价"
+          <div className="field">
+            <div>
+              限价 <span>金牌 / 份</span>
+            </div>
+            <Stepper
+              min={0}
+              max={1000}
+              label="限价"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              update={setPrice}
             />
-          </label>
-          <label className="field">
-            数量 <span>份</span>
-            <input
-              type="number"
-              required
-              step="1"
-              inputMode="numeric"
-              min="1"
-              max="1000000"
-              aria-label="数量"
+          </div>
+          <div className="field">
+            <div>
+              数量 <span>份</span>
+            </div>
+            <Stepper
+              min={1}
+              max={1000000}
+              label="数量"
               value={qty}
-              onChange={(e) => setQty(e.target.value)}
+              update={setQty}
             />
-          </label>
+          </div>
           <div className="increments">
             {[1, 10, 100].map((v) => (
               <button
@@ -264,7 +262,14 @@ export function OrderPanel({
           {user ? (
             <button
               className={"primary placeOrder " + (buy ? "" : "selling")}
-              disabled={busy || !!insufficient || unpriced || n <= 0}
+              disabled={
+                busy ||
+                !!insufficient ||
+                unpriced ||
+                !Number.isInteger(n) ||
+                n <= 0 ||
+                n > 1000000
+              }
             >
               {busy
                 ? "提交中…"
@@ -287,7 +292,7 @@ export function OrderPanel({
               拆分或合并全套份额
             </button>
           )}
-        </form>
+        </MarketForm>
       )}
     </section>
   );
@@ -479,7 +484,7 @@ export function Portfolio({
 export function CreateForm({ send, busy }: Controls) {
   const [options, setOptions] = useState(["是", "否"]);
   return (
-    <form
+    <MarketForm
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
@@ -506,35 +511,25 @@ export function CreateForm({ send, busy }: Controls) {
           required
         />
       </label>
-      <div className="pair">
-        <label>
-          赛事
-          <select name="category">
-            {categories.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          截止时间（北京时间）
-          <input type="datetime-local" name="deadline" required />
-        </label>
+      <div className="controlField">
+        <div className="controlLabel">赛事</div>
+        <Pick label="赛事" name="category" options={choicesFor(categories)} />
+      </div>
+      <div className="schedule">
+        <div className="controlLabel">
+          交易时间 <span>北京时间</span>
+        </div>
+        <div className="datePair">
+          <DateField name="examAt" />
+          <DateField name="deadline" />
+        </div>
+        <small>
+          设置开考时间后，系统将按用户偏好撤回考前挂单。截止后停止交易。
+        </small>
       </div>
       <label>
-        开考时间（北京时间，选填）
-        <input type="datetime-local" name="examAt" />
-        <small>
-          到点自动撤销已开启此设置的用户的旧挂单，交易可持续至截止时间。
-        </small>
-      </label>
-      <label>
         结算规则
-        <textarea
-          maxLength={2000}
-          name="description"
-          placeholder="说明数据来源和胜出条件"
-          required
-        />
+        <RulesInput />
       </label>
       <div className="row">
         <b>选项</b>
@@ -573,6 +568,6 @@ export function CreateForm({ send, busy }: Controls) {
       <button className="primary" disabled={busy}>
         {busy ? "创建中…" : "确认创建"}
       </button>
-    </form>
+    </MarketForm>
   );
 }

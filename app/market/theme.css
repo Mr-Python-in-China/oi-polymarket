@@ -32,7 +32,7 @@ body {
   background: #fff;
   -webkit-font-smoothing: antialiased;
 }
-.oi :where(button, input, select, textarea) {
+.oi :where(button, input, textarea) {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
@@ -57,20 +57,17 @@ body {
   align-items: center;
   gap: 6px;
 }
-.oi :where(button, a, input, select, textarea):focus-visible {
+.oi :where(button, a, input, textarea):focus-visible {
   outline: 3px solid #98bcff;
   outline-offset: 2px;
 }
 .oi :where(h1, h2, h3, p) {
   margin: 0;
 }
-.oi :where(input, select, textarea) {
+.oi :where(input, textarea) {
   min-width: 0;
 }
-.oi select {
-  appearance: none;
-  cursor: pointer;
-}
+
 .oi :where(h1, h2, h3, strong, b) {
   font-weight: 650;
 }
@@ -620,32 +617,6 @@ body {
   background: #192536;
   color: white;
 }
-.oi .select {
-  display: inline-flex;
-  align-items: center;
-  position: relative;
-  border: 1px solid #dee4ed;
-  border-radius: 9px;
-  font-size: 0.88rem;
-  font-weight: 550;
-  height: 39px;
-}
-.oi .select svg {
-  position: absolute;
-  pointer-events: none;
-  left: 12px;
-}
-.oi .select svg:last-child {
-  left: auto;
-  right: 10px;
-}
-.oi .select select {
-  border: 0;
-  background: none;
-  padding: 0 32px 0 36px;
-  height: 100%;
-  border-radius: 9px;
-}
 .oi .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -982,21 +953,6 @@ body {
   max-width: 980px;
   margin: auto;
 }
-.oi dialog {
-  width: min(510px, calc(100vw - 30px));
-  padding: 0;
-  box-shadow: 0 24px 100px #14254129;
-  border: none;
-  border-radius: 18px;
-  color: var(--ink);
-}
-.oi dialog::backdrop {
-  background: #1024445c;
-  backdrop-filter: blur(3px);
-}
-.oi .dialogbox {
-  padding: 24px;
-}
 .oi .stack {
   display: flex;
   flex-direction: column;
@@ -1016,7 +972,7 @@ body {
   font-weight: 570;
   min-width: 0;
 }
-.oi .stack :is(input, select, textarea) {
+.oi .stack :is(input:not([type="hidden"]), textarea) {
   width: 100%;
   border: 1px solid #d5dce8;
   border-radius: 9px;
@@ -1026,23 +982,16 @@ body {
   font-size: 1rem;
   background: white;
 }
-.oi .stack select {
-  background: white
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23506080' stroke-width='2'/%3E%3C/svg%3E")
-    no-repeat right 9px center;
-}
+
 .oi .stack textarea {
-  resize: vertical;
+  resize: none;
+  overflow: hidden;
   min-height: 78px;
 }
 .oi .stack .primary {
   min-height: 44px;
 }
-.oi .pair {
-  display: grid;
-  grid-template-columns: 1fr 1.7fr;
-  gap: 10px;
-}
+
 .oi .rules p {
   margin-top: -9px;
   color: #53617b;
@@ -1229,9 +1178,6 @@ body {
   .oi .tools {
     gap: 8px;
   }
-  .oi .tools .select {
-    height: 34px;
-  }
   .oi .tools .primary {
     font-size: 0.85rem;
     padding-inline: 10px;
@@ -1280,9 +1226,6 @@ body {
   }
   .oi .focus,
   .oi .box,
-  .oi .dialogbox {
-    padding: 16px;
-  }
   .oi .eventrow {
     gap: 10px;
     align-items: flex-start;
@@ -1369,14 +1312,8 @@ body {
     width: 100%;
     justify-content: space-between;
   }
-  .oi .select select {
-    font-size: 0.84rem;
-  }
   .oi .filters {
     gap: 5px;
-  }
-  .oi .pair {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 370px) {
@@ -1427,7 +1364,6 @@ body {
 .oi .field,
 .oi .quote,
 .oi .cardlead,
-.oi .pair,
 .oi h2,
 .oi h1 {
   overflow-wrap: anywhere;

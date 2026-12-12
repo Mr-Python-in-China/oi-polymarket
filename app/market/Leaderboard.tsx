@@ -303,11 +303,13 @@ export function Leaderboard({
             </button>
           ))}
         </div>
-        <label className="playerSearch">
+        <div className="playerSearch">
           <Icon name="search" size={17} />
           <input
             aria-label="搜索选手"
-            type="search"
+            type="text"
+            autoComplete="off"
+            spellCheck="false"
             placeholder="搜索选手"
             value={query}
             onChange={(e) => {
@@ -315,7 +317,20 @@ export function Leaderboard({
               setPage(0);
             }}
           />
-        </label>
+          {query && (
+            <button
+              type="button"
+              aria-label="清空选手搜索"
+              className="icon"
+              onClick={() => {
+                setQuery("");
+                setPage(0);
+              }}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
+        </div>
       </div>
       {metric === "profit" && (
         <small className="profitHint">
@@ -382,7 +397,7 @@ export function Leaderboard({
                 <th scope="row">
                   <div className="player">
                     {initialBadge(r.name)}
-                    <span title={r.name}>{r.name}</span>
+                    <span data-tip={r.name}>{r.name}</span>
                     {r.me && <em>我</em>}
                   </div>
                 </th>
@@ -393,7 +408,9 @@ export function Leaderboard({
                 </td>
                 <td
                   className={tone(r.rate)}
-                  title={r.rate === null ? "初始金牌未知或为零" : r.rate + "%"}
+                  data-tip={
+                    r.rate === null ? "初始金牌未知或为零" : r.rate + "%"
+                  }
                 >
                   {rateText(r.rate)}
                 </td>
