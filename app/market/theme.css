@@ -968,7 +968,7 @@ body {
 }
 .oi .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 22px;
   color: var(--muted);
   font-size: 0.9rem;
@@ -1477,5 +1477,471 @@ body {
   .oi .chartTop {
     gap: 5px;
     flex-wrap: wrap;
+  }
+}
+
+/* Asset rankings */
+.oi .stats > div:first-child b {
+  color: var(--blue);
+}
+@media (min-width: 761px) {
+  .oi .boardWallet {
+    display: none;
+  }
+  .oi .stats {
+    gap: 10px;
+  }
+  .oi .stats b {
+    font-size: clamp(1.1rem, 2vw, 1.35rem);
+  }
+}
+.oi .board {
+  max-width: 980px;
+  gap: 16px;
+}
+.oi .board h1 {
+  font-size: 1.6rem;
+}
+.oi .boardSummary {
+  background: linear-gradient(110deg, #eaf2ff, #f6f9ff 85%);
+  padding: 22px 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-radius: 16px;
+}
+.oi .boardSummary > div > span {
+  font-size: 0.875rem;
+  color: #526681;
+}
+.oi .boardSummary strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 1.42rem;
+  line-height: 1.25;
+  letter-spacing: -0.45px;
+}
+.oi .boardSummary strong small {
+  font-size: 1rem;
+  font-weight: 500;
+  align-self: end;
+  margin-bottom: 2px;
+}
+.oi .boardSummary strong svg {
+  width: 21px;
+  height: 21px;
+}
+.oi .locate {
+  color: #1754ca;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  background: white;
+  border: 1px solid #d7e5fa;
+  border-radius: 9px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.oi .locate:hover {
+  background: #e4eeff;
+}
+.oi .boardControls {
+  margin-top: 6px;
+  gap: 12px;
+}
+.oi .boardTabs {
+  background: var(--soft);
+  border-radius: 10px;
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+}
+.oi .boardTabs button {
+  height: 33px;
+  font-size: 0.93rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0 20px;
+  color: #5e6c82;
+  border-radius: 7px;
+}
+.oi .boardTabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 4px #24466d22;
+}
+.oi .playerSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 13px;
+  height: 40px;
+  border: 1px solid #d9e0ec;
+  background: white;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.oi .playerSearch:focus-within {
+  outline: 2px solid #95bcff;
+}
+.oi .playerSearch input {
+  border: 0;
+  outline: 0;
+  padding: 0;
+  flex: 1;
+  width: 190px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.oi .boardNotice,
+.oi .boardInfo {
+  font-size: 0.84rem;
+  color: #60718a;
+}
+.oi .boardNotice {
+  margin: -3px 0;
+}
+.oi .boardNotice button {
+  flex: none;
+  font-weight: 550;
+  min-height: 24px;
+}
+.oi .scoreTable {
+  overflow: hidden;
+}
+.oi .scoreTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  table-layout: fixed;
+  text-align: right;
+}
+.oi .scoreTable th,
+.oi .scoreTable td {
+  height: 61px;
+  padding: 6px 22px;
+  border-bottom: 1px solid #e9edf4;
+}
+.oi .scoreTable th:first-child,
+.oi .scoreTable td:first-child {
+  text-align: center;
+  width: 10%;
+  padding: 0;
+  color: #66748e;
+  font-weight: 550;
+}
+.oi .scoreTable th:nth-child(2) {
+  text-align: left;
+  width: 38%;
+}
+.oi .scoreTable th:nth-child(3) {
+  width: 28%;
+}
+.oi .scoreTable thead th {
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: #637188;
+  background: #f7f9fc;
+  height: 44px;
+  white-space: nowrap;
+}
+.oi .scoreTable thead th[aria-sort] {
+  color: #215ac7;
+}
+.oi .scoreTable tbody tr:last-child :is(td, th) {
+  border: 0;
+}
+.oi .scoreTable tbody td {
+  font-weight: 600;
+}
+.oi .scoreTable tbody tr:hover {
+  background: #f9fbfe;
+}
+.oi .scoreTable tbody tr.myRow {
+  color: #175ade;
+  background: #eef5ff;
+  box-shadow: inset 3px 0 #3277ff;
+}
+.oi .scoreTable tr.myRow td:first-child {
+  color: #175ade;
+}
+.oi .player {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 600;
+}
+.oi .player > span[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oi .playerBadge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 0.93rem;
+  font-weight: 700;
+  flex: none;
+  color: #344660;
+}
+.oi .myRow .playerBadge {
+  background: #2166f3 !important;
+  color: white;
+}
+.oi .player em {
+  font-style: normal;
+  flex: none;
+  background: #dbeaff;
+  color: #175ad5;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.oi .medal {
+  position: relative;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 0.91rem;
+}
+.oi .medal svg,
+.oi .medal b {
+  grid-area: 1/1;
+}
+.oi .medal b {
+  margin-top: -5px;
+  font-weight: 750;
+}
+.oi .medal1 svg {
+  color: #f4b425;
+}
+.oi .medal1 b {
+  color: #885000;
+}
+.oi .medal2 svg {
+  color: #a9b8ce;
+}
+.oi .medal2 b {
+  color: #415476;
+}
+.oi .medal3 svg {
+  color: #e29b62;
+}
+.oi .medal3 b {
+  color: #8e4a1b;
+}
+.oi .boardEmpty {
+  padding: 50px 16px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 15px;
+  text-align: center;
+}
+.oi .boardEmpty svg {
+  color: var(--blue);
+}
+.oi .boardRules {
+  font-size: 0.88rem;
+  color: #52647d;
+  line-height: 1.8;
+  padding: 0 0 20px;
+}
+.oi .boardRules summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 550;
+  width: fit-content;
+}
+.oi .boardRules p {
+  margin-top: 6px;
+}
+@media (max-width: 850px) {
+  .oi .boardSummary {
+    padding: 21px 22px;
+    gap: 12px;
+  }
+  .oi .boardSummary .podium {
+    width: 70px;
+    height: 56px;
+  }
+  .oi .boardSummary strong {
+    font-size: 1.22rem;
+  }
+}
+@media (max-width: 700px) {
+  .oi .boardSummary .podium {
+    display: none;
+  }
+  .oi .boardSummary {
+    padding: 18px 14px;
+  }
+  .oi .scoreTable td,
+  .oi .scoreTable th {
+    padding: 6px 10px;
+  }
+  .oi .scoreTable th:nth-child(2) {
+    width: 35%;
+  }
+  .oi .scoreTable th:nth-child(3) {
+    width: 30%;
+  }
+  .oi .board h1 {
+    font-size: 1.35rem;
+  }
+  .oi .player {
+    gap: 6px;
+  }
+  .oi .playerBadge {
+    width: 29px;
+    height: 29px;
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 580px) {
+  .oi .board {
+    gap: 14px;
+  }
+  .oi .boardSummary {
+    gap: 12px 6px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 15px 18px;
+  }
+  .oi .boardSummary > div:nth-child(2) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .oi .boardSummary > div:nth-child(4) {
+    text-align: right;
+  }
+  .oi .boardSummary > div:nth-child(4) strong {
+    justify-content: flex-end;
+  }
+  .oi .boardSummary > div > span {
+    font-size: 0.81rem;
+  }
+  .oi .boardSummary strong {
+    font-size: 1.13rem;
+    margin-top: 2px;
+  }
+  .oi .boardSummary strong small {
+    font-size: 0.86rem;
+  }
+  .oi .boardSummary strong svg {
+    width: 17px;
+    height: 17px;
+  }
+  .oi .locate {
+    grid-area: 1/2;
+    justify-self: end;
+    font-size: 0.81rem;
+    padding: 5px 9px;
+  }
+  .oi .boardControls {
+    margin-top: 1px;
+  }
+  .oi .boardTabs button {
+    padding: 0 12px;
+    font-size: 0.86rem;
+  }
+  .oi .playerSearch {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .oi .playerSearch input {
+    width: 100%;
+    font-size: 0.86rem;
+  }
+  .oi .scoreTable table {
+    font-size: clamp(0.745rem, 3.45vw, 0.93rem);
+  }
+  .oi .scoreTable td,
+  .oi .scoreTable th {
+    padding: 6px 5px;
+    height: 53px;
+  }
+  .oi .scoreTable tr > :last-child {
+    padding-right: 10px;
+  }
+  .oi .scoreTable th:first-child,
+  .oi .scoreTable td:first-child {
+    width: 12%;
+  }
+  .oi .scoreTable th:nth-child(2) {
+    width: 31%;
+  }
+  .oi .scoreTable th:nth-child(3) {
+    width: 28%;
+  }
+  .oi .scoreTable thead th {
+    font-size: 0.77rem;
+    height: 40px;
+  }
+  .oi .scoreTable thead th span,
+  .oi .playerBadge {
+    display: none;
+  }
+  .oi .player em {
+    font-size: 0.64rem;
+    padding: 1px 4px;
+  }
+  .oi .medal svg {
+    width: 24px;
+  }
+  .oi .medal b {
+    font-size: 0.78rem;
+  }
+  .oi .boardNotice,
+  .oi .boardInfo {
+    font-size: 0.76rem;
+    gap: 3px;
+  }
+  .oi .scoreTable td:last-child {
+    letter-spacing: -0.25px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 365px) {
+  .oi .boardSummary {
+    padding: 14px;
+  }
+  .oi .boardSummary strong {
+    font-size: 1rem;
+  }
+  .oi .boardNotice {
+    flex-wrap: wrap;
+  }
+  .oi .boardTabs button {
+    padding: 0 8px;
+  }
+  .oi .scoreTable table {
+    font-size: 0.75rem;
+  }
+  .oi .scoreTable td,
+  .oi .scoreTable th {
+    padding-inline: 2px;
+  }
+  .oi .scoreTable th:nth-child(2) {
+    width: 33%;
+  }
+  .oi .player {
+    gap: 2px;
+  }
+  .oi .player em {
+    padding-inline: 2px;
+  }
+  .oi .scoreTable th:nth-child(3) {
+    width: 29%;
+  }
+  .oi .scoreTable tr > :last-child {
+    padding-right: 5px;
   }
 }

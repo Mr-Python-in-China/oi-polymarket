@@ -12,10 +12,12 @@ INSERT INTO "User" ("username",
                     "avatar",
                     "codeforcesSub",
                     "money",
+                    "initialMoney",
                     "role")
 SELECT $1,
        $2,
        $3,
+       $4,
        $4,
        CASE
            WHEN is_first_check.is_first THEN 'ADMIN'::"UserRole"

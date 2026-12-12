@@ -12,6 +12,7 @@ import {
   type Market,
   type Side,
 } from "./types";
+import { wallet } from "./valuation";
 type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
 type Common = Controls & { book: Book };
 function best(m: Market, i: number, side: Side) {
@@ -294,34 +295,37 @@ export function Orders({
     </section>
   );
 }
-export function Portfolio({ book, ...actions }: Common) {
+export function Portfolio({
+  book,
+  leaderboard,
+  ...actions
+}: Common & { leaderboard: () => void }) {
+  const account = wallet(book.markets, book.orders, book.viewer?.balance ?? 0);
   const holdings = book.markets
     .flatMap((m) =>
       m.choices.map((c, i) => ({
         m,
         c,
         i,
-        reserved: book.orders
-          .filter((o) => o.choice === c.id && o.side === "SELL" && openOrder(o))
-          .reduce((n, o) => n + o.remaining, 0),
+        reserved: account.selling.get(c.id) ?? 0,
       })),
     )
     .filter((v) => v.c.held + v.reserved > 0);
-  const locked = book.orders
-    .filter((o) => o.side === "BUY" && openOrder(o))
-    .reduce((n, o) => n + o.price * o.remaining, 0);
-  const value = holdings.reduce(
-    (n, v) => n + (v.c.held + v.reserved) * (v.c.price ?? 0),
-    0,
-  );
   return (
     <div className="portfolio">
-      <h1>我的资产</h1>
+      <div className="row">
+        <h1>我的资产</h1>
+        <button className="viewbtn" onClick={leaderboard}>
+          <Icon name="trophy" />
+          资产排行榜
+        </button>
+      </div>
       <div className="panel stats">
         {[
+          ["总资产", account.assets],
           ["可用金牌", book.viewer?.balance ?? 0],
-          ["买单冻结", locked],
-          ["持仓估值", value],
+          ["买单冻结", account.frozen],
+          ["持仓估值", account.positions],
         ].map(([k, v]) => (
           <div key={k}>
             <span>{k}</span>
@@ -349,9 +353,7 @@ export function Portfolio({ book, ...actions }: Common) {
                   {number(reserved)} 份
                 </div>
               </div>
-              <b>
-                {c.price == null ? "—" : number((c.held + reserved) * c.price)}
-              </b>
+              <b>{number(account.lines.get(c.id) ?? 0)}</b>
             </a>
           ))
         ) : (
@@ -364,7 +366,8 @@ export function Portfolio({ book, ...actions }: Common) {
         )}
         {holdings.length > 0 && (
           <small>
-            估值包含卖单冻结份额，按最新成交价计算。暂无报价的份额不计入估值。
+            估值包含卖单冻结份额。每套按 1,000
+            金牌计入并在选项间分摊，剩余份额按最新成交价估值。缺价规则见资产榜。
           </small>
         )}
       </section>

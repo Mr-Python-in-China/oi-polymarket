@@ -31,7 +31,15 @@ export interface Order {
   state: string;
   time: number;
 }
+export interface Standing {
+  name: string;
+  assets: number;
+  rate: number | null;
+  me: boolean;
+  sample?: boolean;
+}
 export interface Book {
+  standings: Standing[];
   markets: Market[];
   viewer: { name: string; admin: boolean; balance: number } | null;
   orders: Order[];

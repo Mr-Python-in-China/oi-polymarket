@@ -32,6 +32,7 @@ test("registers a verified profile and credits the initial balance only once", a
           username,
           codeforcesSub: sub,
           money: 35200000n,
+          initialMoney: 35200000n,
           role: first ? "ADMIN" : "USER",
         });
         const [again] = await tx.$queryRawTyped(
@@ -39,8 +40,8 @@ test("registers a verified profile and credits the initial balance only once", a
         );
         expect(again.id).toBe(u.id);
         expect(
-          (await tx.user.findUniqueOrThrow({ where: { id: u.id } })).money,
-        ).toBe(35200000n);
+          await tx.user.findUniqueOrThrow({ where: { id: u.id } }),
+        ).toMatchObject({ money: 35200000n, initialMoney: 35200000n });
         throw marker;
       }),
     ).rejects.toBe(marker);
