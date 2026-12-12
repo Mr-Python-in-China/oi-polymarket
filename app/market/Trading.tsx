@@ -24,6 +24,65 @@ function best(m: Market, i: number, side: Side) {
       : Math.max(...prices)
     : (c.price ?? 500);
 }
+function ExamControl({
+  book,
+  send,
+  busy,
+  market: m,
+}: Common & { market?: Market }) {
+  const viewer = book.viewer;
+  if (!viewer || (m && (!m.examAt || m.examAt <= book.now))) return null;
+  const enabled = m?.autoCancel ?? viewer.autoCancel;
+  return (
+    <div className={m ? "examPref" : "panel box examPref"}>
+      <label className="row">
+        <strong>{m ? "开考时自动撤单" : "开考时默认自动撤单"}</strong>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={enabled}
+          disabled={busy}
+          onChange={(e) =>
+            void send({
+              kind: "preference",
+              event: m?.id,
+              enabled: e.target.checked,
+            })
+          }
+        />
+      </label>
+      <small>
+        {m?.examAt
+          ? timeText(m.examAt) + " · 北京时间"
+          : "适用于设有开考时间的市场，单独设置优先。"}
+      </small>
+      {m && (
+        <div className="row">
+          <small>
+            {m.autoCancel == null ? "跟随个人设置" : "本市场单独设置"}
+          </small>
+          {m.autoCancel != null && (
+            <button
+              type="button"
+              disabled={busy}
+              className="blue"
+              onClick={() =>
+                void send({ kind: "preference", event: m.id, enabled: null })
+              }
+            >
+              恢复默认
+            </button>
+          )}
+        </div>
+      )}
+      <p>
+        {enabled
+          ? "只撤销开考前未成交的部分，保留已成交持仓。"
+          : "开考前的挂单会保留，直到成交、撤销或结算。"}
+      </p>
+    </div>
+  );
+}
 export function OrderPanel({
   m,
   book,
@@ -201,6 +260,7 @@ export function OrderPanel({
               </div>
             )}
           </div>
+          <ExamControl book={book} market={m} busy={busy} send={send} />
           {user ? (
             <button
               className={"primary placeOrder " + (buy ? "" : "selling")}
@@ -239,6 +299,10 @@ export function Orders({
   send,
 }: Common & { current?: Market }) {
   const [only, set] = useState(true);
+  const [confirming, confirm] = useState(false);
+  const count = current
+    ? book.orders.filter((o) => o.event === current.id && openOrder(o)).length
+    : 0;
   const rows = book.orders.filter(
     (o) => (!current || current.id === o.event) && (!only || openOrder(o)),
   );
@@ -250,6 +314,38 @@ export function Orders({
           {only ? "查看全部" : "仅看挂单"}
         </button>
       </div>
+      {current && count > 0 && (
+        <div className="bulkOrder">
+          {confirming ? (
+            <>
+              <span>撤销本市场的 {count} 笔挂单？已成交部分不受影响。</span>
+              <div className="row">
+                <button className="soft" onClick={() => confirm(false)}>
+                  返回
+                </button>
+                <button
+                  className="soft red"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await send({ kind: "cancelAll", event: current.id }))
+                      confirm(false);
+                  }}
+                >
+                  确认撤销
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              className="blue"
+              disabled={busy}
+              onClick={() => confirm(true)}
+            >
+              一键撤销本市场挂单（{count}）
+            </button>
+          )}
+        </div>
+      )}
       {rows.length ? (
         rows.map((o) => {
           const m = book.markets.find((v) => v.id === o.event),
@@ -283,7 +379,11 @@ export function Orders({
                 </button>
               ) : (
                 <span className="muted">
-                  {o.state === "CANCELLED" ? "已撤单" : "已成交"}
+                  {o.examCancelled
+                    ? "开考自动撤单"
+                    : o.state === "CANCELLED"
+                      ? "已撤单"
+                      : "已成交"}
                 </span>
               )}
             </div>
@@ -371,6 +471,7 @@ export function Portfolio({
           </small>
         )}
       </section>
+      <ExamControl {...actions} book={book} />
       <Orders {...actions} book={book} />
     </div>
   );
@@ -388,6 +489,9 @@ export function CreateForm({ send, busy }: Controls) {
           title: String(data.get("title")),
           category: String(data.get("category")),
           deadline: Date.parse(String(data.get("deadline")) + ":00+08:00"),
+          examAt: data.get("examAt")
+            ? Date.parse(String(data.get("examAt")) + ":00+08:00")
+            : undefined,
           description: String(data.get("description")),
           choices: options,
         });
@@ -416,6 +520,13 @@ export function CreateForm({ send, busy }: Controls) {
           <input type="datetime-local" name="deadline" required />
         </label>
       </div>
+      <label>
+        开考时间（北京时间，选填）
+        <input type="datetime-local" name="examAt" />
+        <small>
+          到点自动撤销已开启此设置的用户的旧挂单，交易可持续至截止时间。
+        </small>
+      </label>
       <label>
         结算规则
         <textarea

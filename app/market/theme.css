@@ -2004,3 +2004,179 @@ body {
     padding-right: 5px;
   }
 }
+
+.oi .examPref {
+  padding: 16px 20px;
+  font-size: 0.92rem;
+}
+.oi .trading .examPref {
+  background: #f6f8fc;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.oi .examPref label {
+  cursor: pointer;
+}
+.oi .examPref p,
+.oi .examPref small,
+.oi .bulkOrder {
+  font-size: 0.83rem;
+  line-height: 1.6;
+  color: #60718a;
+  margin: 5px 0 0;
+  display: block;
+}
+.oi .examPref button {
+  font-size: 0.82rem;
+}
+.oi .examPref input[role="switch"] {
+  margin: 0;
+  padding: 3px;
+  appearance: none;
+  border: none;
+  background: #a6b2c6;
+  width: 39px;
+  min-height: 0;
+  height: 23px;
+  flex: none;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.oi .examPref input:checked {
+  background: var(--blue);
+}
+.oi .examPref input:before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: white;
+  border-radius: 50%;
+  display: block;
+  box-shadow: 0 1px 3px #17213230;
+}
+.oi .examPref input:checked:before {
+  transform: translateX(16px);
+}
+.oi .examLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #536784;
+  font-size: 0.86rem;
+  margin-top: 12px;
+}
+.oi .bulkOrder .row {
+  margin-top: 8px;
+}
+.oi .bulkOrder .red {
+  color: var(--red);
+}
+.oi .bulkOrder .blue {
+  padding: 7px 0;
+  font-weight: 560;
+}
+.oi .profitHint {
+  font-size: 0.84rem;
+  color: #5e6e85;
+}
+.oi .rankingNote dd:nth-child(4) {
+  margin-left: 0;
+}
+@media (max-width: 540px) {
+  .oi .boardControls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .oi .boardTabs {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .oi .boardTabs button {
+    flex: 1;
+  }
+  .oi .playerSearch {
+    width: 100%;
+  }
+  .oi .scoreTable td:nth-child(3) {
+    overflow-wrap: anywhere;
+  }
+}
+
+.oi .compare .chartTop {
+  margin: 20px 0 12px;
+  font-size: 0.89rem;
+}
+.oi .compareDot {
+  position: absolute;
+  display: block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.oi .seriesKeys,
+.oi .marketPicks {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.oi .seriesKeys {
+  margin-top: 17px;
+}
+.oi .seriesKeys button,
+.oi .marketPicks button {
+  font-size: 0.87rem;
+  border: 1px solid #e3e8f1;
+  border-radius: 9px;
+  background: white;
+  min-height: 35px;
+  padding: 6px 11px;
+  overflow-wrap: anywhere;
+}
+.oi .seriesKeys button i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.oi .seriesKeys button[aria-pressed="false"] {
+  opacity: 0.54;
+  text-decoration: line-through;
+}
+.oi .seriesKeys button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.oi .seriesKeys button:hover,
+.oi .marketPicks button[aria-pressed="true"] {
+  background: #f0f5ff;
+  border-color: #bfd3ff;
+  color: var(--blue);
+}
+.oi .marketPicks {
+  margin-bottom: 16px;
+}
+.oi .compare + .viewbtn {
+  margin-top: 12px;
+}
+.oi .outcomes button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .oi .compare .chartTop {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .oi .seriesKeys {
+    gap: 6px;
+  }
+  .oi .seriesKeys button {
+    padding: 6px 8px;
+    font-size: 0.82rem;
+  }
+}

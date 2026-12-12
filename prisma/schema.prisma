@@ -19,14 +19,16 @@ enum UserRole {
 }
 
 model User {
-  id            BigInt   @id @default(autoincrement())
-  username      String   @unique
-  avatar        String
-  codeforcesSub String   @unique @db.Bit(256)
-  createdAt     DateTime @default(now())
-  role          UserRole @default(USER)
-  money         BigInt
-  initialMoney  BigInt?
+  id              BigInt           @id @default(autoincrement())
+  username        String           @unique
+  avatar          String
+  codeforcesSub   String           @unique @db.Bit(256)
+  createdAt       DateTime         @default(now())
+  role            UserRole         @default(USER)
+  money           BigInt
+  initialMoney    BigInt?
+  autoCancel      Boolean          @default(true)
+  examPreferences ExamPreference[]
 
   positions Position[]
   requests  MarketRequest[]
@@ -35,19 +37,22 @@ model User {
 }
 
 model Event {
-  id          BigInt    @id @default(autoincrement())
-  title       String
-  description String
-  lockAt      DateTime
-  category    String    @default("其他")
-  winnerId    BigInt?
-  settledAt   DateTime?
-  winner      Choice?   @relation("Winner", fields: [winnerId, id], references: [id, eventId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
-  choices     Choice[]
-  orders      Order[]
-  createById  BigInt
-  createBy    User      @relation(fields: [createById], references: [id])
-  createdAt   DateTime  @default(now())
+  id              BigInt           @id @default(autoincrement())
+  title           String
+  description     String
+  lockAt          DateTime
+  examAt          DateTime?
+  examHandledAt   DateTime?
+  examPreferences ExamPreference[]
+  category        String           @default("其他")
+  winnerId        BigInt?
+  settledAt       DateTime?
+  winner          Choice?          @relation("Winner", fields: [winnerId, id], references: [id, eventId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
+  choices         Choice[]
+  orders          Order[]
+  createById      BigInt
+  createBy        User             @relation(fields: [createById], references: [id])
+  createdAt       DateTime         @default(now())
 }
 
 model Choice {
@@ -92,12 +97,14 @@ model Order {
   idempotencyKey    String      @db.VarChar(128)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @default(now())
+  examCancelled     Boolean     @default(false)
   backed            Boolean     @default(true)
   makerTrades       Trade[]     @relation("Maker")
   takerTrades       Trade[]     @relation("Taker")
 
   @@unique([userId, idempotencyKey])
   @@index([userId, status])
+  @@index([eventId, status])
   @@index([choiceId, side, price, id])
 }
 
@@ -141,4 +148,15 @@ model MarketRequest {
   user       User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([userId, requestKey])
+}
+
+model ExamPreference {
+  userId  BigInt
+  eventId BigInt
+  enabled Boolean
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, eventId])
+  @@index([eventId])
 }

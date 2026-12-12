@@ -26,6 +26,12 @@ const command = z.discriminatedUnion("kind", [
     key,
   }),
   z.object({ kind: z.literal("cancel"), id }),
+  z.object({ kind: z.literal("cancelAll"), event: id, key }),
+  z.object({
+    kind: z.literal("preference"),
+    event: id.optional(),
+    enabled: z.boolean().nullable(),
+  }),
   z.object({
     kind: z.literal("set"),
     event: id,
@@ -38,6 +44,7 @@ const command = z.discriminatedUnion("kind", [
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(2000),
     category: z.enum(categories),
+    examAt: z.number().int().positive().max(8640000000000000).optional(),
     deadline: z.number().int().min(1).max(8640000000000000),
     choices: z
       .array(z.string().trim().min(1).max(60))
@@ -75,6 +82,18 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
               : "挂单成功";
         break;
       }
+      case "preference":
+        if (!c.event && c.enabled === null) return { error: "请选择默认设置" };
+        await prisma.$executeRaw`SELECT set_exam_preference(${user.id},${c.event ?? null}::bigint,${c.enabled}::boolean)`;
+        message = "开考撤单设置已保存";
+        break;
+      case "cancelAll": {
+        const [row] = await prisma.$queryRaw<
+          { n: number }[]
+        >`SELECT cancel_event_orders(${user.id},${c.event},${c.key}) AS n`;
+        message = "已撤销本市场的 " + row.n + " 笔挂单";
+        break;
+      }
       case "cancel":
         await prisma.$executeRaw`SELECT cancel_order(${user.id},${c.id})`;
         message = "已撤单，冻结资产已返还";
@@ -92,6 +111,11 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         if (user.role !== "ADMIN") return { error: "仅管理员可以创建市场" };
         if (c.deadline <= Date.now())
           return { error: "截止时间须晚于当前时间" };
+        if (
+          c.examAt !== undefined &&
+          (c.examAt <= Date.now() || c.examAt > c.deadline)
+        )
+          return { error: "开考时间应晚于当前时间，且不晚于截止时间" };
         created = await prisma.$transaction(async (tx) => {
           const where = {
             userId_requestKey: { userId: user.id, requestKey: c.key },
@@ -113,6 +137,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
               description: c.description,
               category: c.category,
               lockAt: new Date(c.deadline),
+              examAt: c.examAt ? new Date(c.examAt) : null,
               createById: user.id,
               choices: { create: c.choices.map((title) => ({ title })) },
             },
@@ -136,6 +161,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
       "Insufficient balance": "可用金牌不足",
       "Insufficient holdings": "可用持仓不足",
       closed: "已截止，无法下单",
+      "Exam already started": "已开考或没有设置开考时间",
       "Still open": "截止后才可结算",
       "Permission denied": "没有操作权限",
       "Already settled": "该市场已结算",

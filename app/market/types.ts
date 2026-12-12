@@ -15,6 +15,8 @@ export interface Market {
   description: string;
   category: string;
   deadline: number;
+  examAt?: number | null;
+  autoCancel?: boolean | null;
   winner: string | null;
   choices: Choice[];
   volume: number;
@@ -30,10 +32,12 @@ export interface Order {
   remaining: number;
   state: string;
   time: number;
+  examCancelled?: boolean;
 }
 export interface Standing {
   name: string;
   assets: number;
+  profit: number | null;
   rate: number | null;
   me: boolean;
   sample?: boolean;
@@ -41,7 +45,12 @@ export interface Standing {
 export interface Book {
   standings: Standing[];
   markets: Market[];
-  viewer: { name: string; admin: boolean; balance: number } | null;
+  viewer: {
+    name: string;
+    admin: boolean;
+    balance: number;
+    autoCancel: boolean;
+  } | null;
   orders: Order[];
   preview?: boolean;
   now: number;
@@ -65,6 +74,8 @@ export type Action = (
     }
   | { kind: "set"; event: string; quantity: number }
   | { kind: "cancel"; id: string }
+  | { kind: "cancelAll"; event: string }
+  | { kind: "preference"; event?: string; enabled: boolean | null }
   | { kind: "settle"; event: string; choice: string }
   | {
       kind: "create";
@@ -72,6 +83,7 @@ export type Action = (
       title: string;
       description: string;
       deadline: number;
+      examAt?: number;
       choices: string[];
     }
 ) & { key?: string };

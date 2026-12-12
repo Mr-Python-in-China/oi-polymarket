@@ -69,10 +69,16 @@ export function score(
     initial && initial > 0
       ? Math.round(((assets - initial) * 100000000) / initial) / 1000000
       : null;
-  return { name, assets, rate, me };
+  return {
+    name,
+    assets,
+    profit: initial === null ? null : assets - initial,
+    rate,
+    me,
+  };
 }
 
-export type Metric = "assets" | "rate";
+export type Metric = "assets" | "rate" | "profit";
 export function rank(rows: Standing[], metric: Metric = "assets") {
   const sorted = rows
     .filter((r) => r[metric] !== null)

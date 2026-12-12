@@ -72,11 +72,17 @@ async function standings(
 export async function readBook(): Promise<Book> {
   const actor = await getUser();
   const who = actor?.id ?? 0n;
+  // Expiry is committed independently, before the repeatable-read snapshot.
+  await prisma.$executeRaw`SELECT expire_exam_orders()`;
   return prisma.$transaction(
     async (tx) => {
       const items = await tx.event.findMany({
         orderBy: { id: "desc" },
         include: {
+          examPreferences: {
+            where: { userId: who },
+            select: { enabled: true },
+          },
           choices: {
             orderBy: { id: "asc" },
             include: { positions: { where: { userId: who } } },
@@ -110,6 +116,8 @@ export async function readBook(): Promise<Book> {
         description: e.description,
         category: e.category,
         deadline: e.lockAt.getTime(),
+        examAt: e.examAt?.getTime() ?? null,
+        autoCancel: e.examPreferences[0]?.enabled ?? null,
         winner: e.winnerId?.toString() ?? null,
         volume: e.choices.reduce(
           (n, c) => n + Number(history.get(c.id)?.volume ?? 0n),
@@ -146,6 +154,7 @@ export async function readBook(): Promise<Book> {
         viewer: user
           ? {
               name: user.username,
+              autoCancel: user.autoCancel,
               admin: user.role === "ADMIN",
               balance: Number(user.money),
             }
@@ -159,6 +168,7 @@ export async function readBook(): Promise<Book> {
           quantity: Number(o.quantity),
           remaining: Number(o.remainingQuantity),
           state: o.status,
+          examCancelled: o.examCancelled,
           time: o.createdAt.getTime(),
         })),
         now: Date.now(),

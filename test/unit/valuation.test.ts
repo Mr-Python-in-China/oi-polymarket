@@ -86,5 +86,11 @@ test("ties use competition ranking; returns compare different starts and skip un
     ["B", 20],
     ["A", 0],
   ]);
+  expect(rank(rows, "profit").map((r) => [r.name, r.profit])).toEqual([
+    ["D", 1700],
+    ["C", 1000],
+    ["B", 400],
+    ["A", 0],
+  ]);
   expect(score("t", 20000001, 20000000, true).rate).toBe(0.000005);
 });
