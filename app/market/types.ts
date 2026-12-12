@@ -36,7 +36,7 @@ export interface Order {
 }
 export interface Standing {
   name: string;
-  assets: number;
+  cash: number;
   profit: number | null;
   rate: number | null;
   me: boolean;
@@ -63,6 +63,10 @@ export const categories = [
   "训练赛",
   "其他",
 ];
+export type Query =
+  | { kind: "standings" }
+  | { kind: "history"; event?: string; before?: string }
+  | { kind: "receipt"; key: string };
 export type Action = (
   | {
       kind: "order";
@@ -90,11 +94,17 @@ export type Action = (
 export type ResponseData = {
   book?: Book;
   checkedAt?: number;
+  committed?: boolean;
+  uncertain?: boolean;
+  found?: boolean;
+  standings?: Standing[];
+  history?: Order[];
+  more?: boolean;
   error?: string;
   message?: string;
   created?: string;
 };
-export type Execute = (command?: Action) => Promise<ResponseData>;
+export type Execute = (command?: Action | Query) => Promise<ResponseData>;
 export const openOrder = (o: Order) =>
   o.state === "OPEN" || o.state === "PARTIALLY_FILLED";
 export const pct = (price: number | null) =>

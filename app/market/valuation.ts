@@ -8,17 +8,14 @@ export function valueMarket(market: Prices, quantities: Map<string, number>) {
   const lines = new Map<string, number>();
   const { choices } = market;
   if (market.winner || !choices.length) return lines;
-  const missing = choices.filter((c) => c.price === null).length;
-  const prices = choices.reduce((sum, c) => sum + (c.price ?? 0), 0);
-  const residual = Math.max(0, 1000 - prices);
   const sets = Math.min(...choices.map((c) => quantities.get(c.id) ?? 0));
-  const weights = choices.map((c) => c.price ?? residual / missing);
+  const weights = choices.map((c) => c.price ?? 0);
   const total = weights.reduce((sum, n) => sum + n, 0);
   let accumulated = 0,
     allocated = 0;
   for (const [i, c] of choices.entries()) {
     const quantity = quantities.get(c.id) ?? 0;
-    const mark = c.price ?? (missing === 1 ? residual : 0);
+    const mark = c.price ?? 0;
     accumulated += total ? weights[i] : 1;
     const through = Math.round(
       sets * 1000 * (accumulated / (total || choices.length)),
@@ -60,26 +57,27 @@ export function wallet(markets: Market[], orders: Order[], balance: number) {
 
 export function score(
   name: string,
-  assets: number,
+  cash: number,
+  profit: number,
   initial: number | null,
   me: boolean,
 ): Standing {
   // Six percentage decimals let a one-gold change count at typical starting balances.
   const rate =
     initial && initial > 0
-      ? Math.round(((assets - initial) * 100000000) / initial) / 1000000
+      ? Math.round((profit * 100000000) / initial) / 1000000
       : null;
   return {
     name,
-    assets,
-    profit: initial === null ? null : assets - initial,
+    cash,
+    profit,
     rate,
     me,
   };
 }
 
-export type Metric = "assets" | "rate" | "profit";
-export function rank(rows: Standing[], metric: Metric = "assets") {
+export type Metric = "cash" | "rate" | "profit";
+export function rank(rows: Standing[], metric: Metric = "cash") {
   const sorted = rows
     .filter((r) => r[metric] !== null)
     .sort(

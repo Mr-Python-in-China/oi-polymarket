@@ -11,6 +11,13 @@ import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Comparison } from "./Comparison";
 import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
+import {
+  pendingLabel,
+  loadPending,
+  savePending,
+  prepareRequest,
+  type Pending,
+} from "./orders";
 import { PageChrome, Sheet, CategoryNav } from "./Surface";
 import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
 import {
@@ -514,33 +521,81 @@ export function MarketApp({
     if (!viewer) location.assign("/login");
     else navigate("/?portfolio=1");
   }
-  const retry = useRef<{ cmd: string; key: string } | null>(null);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [receipt, setReceipt] = useState("");
+  const userName = viewer?.name;
+  useEffect(() => {
+    setPending(userName ? loadPending(userName) : []);
+    setReceipt("");
+  }, [userName]);
+  function persist(rows: Pending[]) {
+    setPending(rows);
+    if (userName && !savePending(userName, rows) && rows.length)
+      setReceipt("当前浏览器无法保存待确认操作，请保持页面打开");
+  }
+  async function lookup(entry: Pending) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await execute({ kind: "receipt", key: entry.key });
+      if (r.found) {
+        persist(pending.filter((p) => p.key !== entry.key));
+        setNotice(r.message || "已收到原操作回执");
+        setReceipt("");
+      } else
+        setReceipt(
+          r.found === false
+            ? "暂未查到回执，按原参数重试将沿用原编号"
+            : "暂时无法核对，请稍后重试",
+        );
+    } catch {
+      setReceipt("暂时无法核对，请稍后重试");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      window.dispatchEvent(new Event("oi:boundary"));
+    }
+  }
   async function send(action: Action) {
     if (lock.current) return false;
     lock.current = true;
     version.current++;
     setBusy(true);
     setError("");
-    const cmd = JSON.stringify(action);
+    const request = prepareRequest(action, pending);
+    const { key } = request;
+    persist(request.rows);
+    const finish = () => {
+      persist(request.rows.filter((p) => p.key !== key));
+      setReceipt("");
+    };
     try {
-      const key =
-        retry.current?.cmd === cmd ? retry.current.key : crypto.randomUUID();
-      retry.current = { cmd, key };
       const res = await execute({ ...action, key });
-      if (res.error || !res.book) {
-        setError(res.error || "操作失败");
+      if (res.uncertain) throw Error();
+      if (res.error) {
+        finish();
+        setError(res.error);
         return false;
       }
-      retry.current = null;
+      if (!res.book && !res.committed) throw Error();
+      finish();
+      if (action.kind !== "preference") setModal("");
+      if (!res.book) {
+        setError(
+          (res.message || "操作成功") + "。行情未刷新，请刷新页面，勿重复提交",
+        );
+        return true;
+      }
       lastRead.current = Date.now();
       live.current = res.book;
       setBook(res.book);
       setNotice(res.message || "操作已完成");
-      if (action.kind !== "preference") setModal("");
       if (res.created) navigate("/event/" + res.created, res.book);
       return true;
     } catch {
-      setError("连接失败，请核对订单后重试。相同请求不会重复扣款。");
+      setError("未收到操作确认，请先核对结果。");
       return false;
     } finally {
       lock.current = false;
@@ -552,7 +607,7 @@ export function MarketApp({
     setError("");
     setHint(null);
   };
-  const actions = { send, busy };
+  const actions = { send, busy, execute };
   const ranked = useMemo(
     () =>
       mode === "home" &&
@@ -741,6 +796,19 @@ export function MarketApp({
         </CategoryNav>
       </header>
       <main className="wrap">
+        {!!pending.length && !busy && userName && (
+          <section className="panel box pendingReceipt" role="status">
+            <strong>{receipt || "有操作待确认，请先核对结果"}</strong>
+            {pending.map((entry) => (
+              <div className="row" key={entry.key}>
+                <span>{pendingLabel(entry.cmd)}</span>
+                <button className="soft" onClick={() => void lookup(entry)}>
+                  核对结果
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
         {mode === "home" ? (
           <>
             {showFeature && (
@@ -821,7 +889,7 @@ export function MarketApp({
             )}
           </>
         ) : mode === "leaderboard" ? (
-          <Leaderboard book={book} portfolio={portfolio} />
+          <Leaderboard execute={execute} book={book} portfolio={portfolio} />
         ) : mode === "portfolio" && viewer ? (
           <Portfolio {...actions} book={book} leaderboard={leaderboard} />
         ) : m && selected ? (
@@ -1077,11 +1145,7 @@ export function MarketApp({
               </p>
               <h3>资产榜</h3>
               <p>
-                登录后可比较选手的总资产和收益率。持仓和挂单明细仅本人可见。初始金额缺失或为零时只参加总资产排名。
-              </p>
-              <p>
-                缺少一个报价时，用 1,000
-                减去其余选项的价格，最低计零。多个选项缺价时，未成套的缺价份额暂计零。
+                金牌余额包含未成交买单冻结的金牌。盈利只统计已结算市场，收益率为已结算盈利除以初始金牌。未结算持仓的参考估值仅本人可见。
               </p>
               <h3>结算</h3>
               <p>

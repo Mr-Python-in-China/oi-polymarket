@@ -1,74 +1,75 @@
 import "server-only";
-import type { Prisma } from "~prisma/client";
+import type { Order as DatabaseOrder } from "~prisma/client";
 
 import prisma from "~/db";
 import { getUser } from "~/utils/getUser";
 
-import type { Book, Market, Point, Level, Side, Standing } from "./types";
-import { score, valueMarket } from "./valuation";
+import type { Book, Point, Level, Side, Standing } from "./types";
+import { score } from "./valuation";
 
-// Only handles and aggregate performance leave this function. Use the same
-// transaction as the order book so that a fill cannot be counted twice.
-async function standings(
-  tx: Prisma.TransactionClient,
-  markets: Market[],
-  who: bigint,
-): Promise<Standing[]> {
-  const users = await tx.$queryRaw<
+// One statement gives the board a consistent snapshot. It is not part of
+// the public market feed, and no other user's individual orders leave SQL.
+export async function readStandings(who: bigint): Promise<Standing[]> {
+  const rows = await prisma.$queryRaw<
     {
       id: bigint;
       username: string;
       cash: bigint;
       initialMoney: bigint | null;
+      profit: bigint;
     }[]
   >`
-    WITH frozen AS (
-      SELECT "userId", SUM(price * "remainingQuantity") AS amount
-      FROM "Order" WHERE backed AND side='BUY' AND status IN ('OPEN','PARTIALLY_FILLED')
-      GROUP BY "userId"
-    )
-    SELECT u.id, u.username, u."initialMoney",
-      (u.money + COALESCE(frozen.amount,0))::bigint AS cash
-    FROM "User" u LEFT JOIN frozen ON frozen."userId"=u.id`;
-  const inventory = await tx.$queryRaw<
-    {
-      uid: bigint;
-      eid: bigint;
-      quantities: Record<string, number>;
-    }[]
-  >`
-    WITH held AS (
-      SELECT "userId","choiceId",quantity FROM "Position" WHERE quantity>0
-      UNION ALL
-      SELECT "userId","choiceId","remainingQuantity" FROM "Order"
-      WHERE backed AND side='SELL' AND status IN ('OPEN','PARTIALLY_FILLED')
-    ), combined AS (
-      SELECT "userId","choiceId",SUM(quantity) AS quantity FROM held GROUP BY 1,2
-    )
-    SELECT h."userId" AS uid,c."eventId" AS eid,
-      jsonb_object_agg(h."choiceId"::text,h.quantity) AS quantities
-    FROM combined h JOIN "Choice" c ON c.id=h."choiceId"
-    GROUP BY 1,2`;
-  const byEvent = new Map(markets.map((m) => [m.id, m]));
-  const values = new Map<bigint, number>();
-  for (const { uid, eid, quantities } of inventory) {
-    const market = byEvent.get(String(eid));
-    if (!market) continue;
-    const lines = valueMarket(market, new Map(Object.entries(quantities)));
-    let value = values.get(uid) ?? 0;
-    for (const amount of lines.values()) value += amount;
-    values.set(uid, value);
-  }
-  return users.map((u) =>
+ WITH frozen AS (
+  SELECT "userId", SUM(price * "remainingQuantity") AS amount
+  FROM "Order" WHERE backed AND side='BUY' AND status IN ('OPEN','PARTIALLY_FILLED') GROUP BY 1
+ ), earned AS (
+  SELECT "userId", SUM(amount) AS amount FROM "SettlementProfit" GROUP BY 1
+ )
+ SELECT u.id,u.username,u."initialMoney",(u.money+COALESCE(f.amount,0))::bigint AS cash,
+ COALESCE(p.amount,0)::bigint AS profit FROM "User" u
+ LEFT JOIN frozen f ON f."userId"=u.id LEFT JOIN earned p ON p."userId"=u.id`;
+  return rows.map((u) =>
     score(
       u.username,
-      Number(u.cash) + (values.get(u.id) ?? 0),
+      Number(u.cash),
+      Number(u.profit),
       u.initialMoney === null ? null : Number(u.initialMoney),
       u.id === who,
     ),
   );
 }
 
+function orderRow(o: DatabaseOrder) {
+  return {
+    id: String(o.id),
+    event: String(o.eventId),
+    choice: String(o.choiceId),
+    side: o.side,
+    price: o.price,
+    quantity: Number(o.quantity),
+    remaining: Number(o.remainingQuantity),
+    state: o.status,
+    examCancelled: o.examCancelled,
+    time: o.createdAt.getTime(),
+  };
+}
+export async function readHistory(
+  userId: bigint,
+  eventId?: bigint,
+  before?: bigint,
+) {
+  const rows = await prisma.order.findMany({
+    where: {
+      userId,
+      eventId,
+      id: before ? { lt: before } : undefined,
+      status: { in: ["FILLED", "CANCELLED"] },
+    },
+    orderBy: { id: "desc" },
+    take: 51,
+  });
+  return { history: rows.slice(0, 50).map(orderRow), more: rows.length > 50 };
+}
 export async function readBook(): Promise<Book> {
   const actor = await getUser();
   const who = actor?.id ?? 0n;
@@ -92,12 +93,12 @@ export async function readBook(): Promise<Book> {
       const prices = await tx.$queryRaw<
         { cid: bigint; ticks: Point[]; volume: bigint }[]
       >`
- WITH fills AS (
- SELECT o."choiceId" cid, t.id,t.price,t.quantity,t."createdAt",
- row_number() OVER(PARTITION BY o."choiceId" ORDER BY t.id DESC) AS rn
- FROM "Trade" t JOIN "Order" o ON o.id=t."makerOrderId")
- SELECT cid,jsonb_agg(jsonb_build_array((extract(epoch from "createdAt")*1000)::bigint,price) ORDER BY id)
- FILTER(WHERE rn<=240) ticks,sum(price*quantity)::bigint volume FROM fills GROUP BY cid`;
+ SELECT c.id cid,c."tradedVolume" volume,p.ticks FROM "Choice" c
+ CROSS JOIN LATERAL (
+   SELECT coalesce(jsonb_agg(jsonb_build_array((extract(epoch from r."createdAt")*1000)::bigint,r.price)
+     ORDER BY r.id),'[]'::jsonb) ticks
+   FROM (SELECT id,price,"createdAt" FROM "Trade" WHERE "choiceId"=c.id ORDER BY id DESC LIMIT 240) r
+ ) p`;
       const quotes = await tx.$queryRaw<
         { cid: bigint; side: Side; price: number; qty: bigint }[]
       >`
@@ -144,13 +145,16 @@ export async function readBook(): Promise<Book> {
         : null;
       const rows = user
         ? await tx.order.findMany({
-            where: { userId: who },
+            where: {
+              userId: who,
+              status: { in: ["OPEN", "PARTIALLY_FILLED"] },
+            },
             orderBy: { id: "desc" },
           })
         : [];
       return {
         markets,
-        standings: user ? await standings(tx, markets, who) : [],
+        standings: [],
         viewer: user
           ? {
               name: user.username,
@@ -159,18 +163,7 @@ export async function readBook(): Promise<Book> {
               balance: Number(user.money),
             }
           : null,
-        orders: rows.map((o) => ({
-          id: String(o.id),
-          event: String(o.eventId),
-          choice: String(o.choiceId),
-          side: o.side,
-          price: o.price,
-          quantity: Number(o.quantity),
-          remaining: Number(o.remainingQuantity),
-          state: o.status,
-          examCancelled: o.examCancelled,
-          time: o.createdAt.getTime(),
-        })),
+        orders: rows.map(orderRow),
         now: Date.now(),
       };
     },

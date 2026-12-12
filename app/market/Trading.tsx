@@ -3,12 +3,15 @@ import { useEffect, useState } from "react";
 import { Badge, Coin, Icon } from "./art";
 import { DateField } from "./Calendar";
 import { choicesFor, MarketForm, Pick, Stepper, RulesInput } from "./Fields";
+import { bestPrice } from "./orders";
 import {
   categories,
   openOrder,
   pct,
   number,
   timeText,
+  type Execute,
+  type Order,
   type Action,
   type Book,
   type Market,
@@ -17,15 +20,6 @@ import {
 import { wallet } from "./valuation";
 type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
 type Common = Controls & { book: Book };
-function best(m: Market, i: number, side: Side) {
-  const c = m.choices[i];
-  const prices = c.levels.filter(([s]) => s !== side).map((v) => v[1]);
-  return prices.length
-    ? side === "BUY"
-      ? Math.min(...prices)
-      : Math.max(...prices)
-    : (c.price ?? 500);
-}
 function ExamControl({
   book,
   send,
@@ -104,7 +98,9 @@ export function OrderPanel({
   openSettle: () => void;
 }) {
   const [side, setSide] = useState<Side>("BUY"),
-    [price, setPrice] = useState(String(best(m, choice, "BUY"))),
+    [price, setPrice] = useState(
+      String(bestPrice(m.choices[choice], "BUY", book.orders)),
+    ),
     [qty, setQty] = useState("1");
   useEffect(() => {
     if (hint) {
@@ -113,7 +109,7 @@ export function OrderPanel({
     }
   }, [hint]);
   useEffect(() => {
-    setPrice(String(best(m, choice, side)));
+    setPrice(String(bestPrice(m.choices[choice], side, book.orders)));
   }, [choice]);
   const buy = side === "BUY",
     c = m.choices[choice],
@@ -142,7 +138,7 @@ export function OrderPanel({
               key={s}
               onClick={() => {
                 setSide(s);
-                setPrice(String(best(m, choice, s)));
+                setPrice(String(bestPrice(m.choices[choice], s, book.orders)));
               }}
             >
               {s === "BUY" ? "买入" : "卖出"}
@@ -300,22 +296,76 @@ export function OrderPanel({
 export function Orders({
   book,
   current,
+  execute,
   busy,
   send,
-}: Common & { current?: Market }) {
+}: Common & { current?: Market; execute: Execute }) {
   const [only, set] = useState(true);
   const [confirming, confirm] = useState(false);
   const count = current
     ? book.orders.filter((o) => o.event === current.id && openOrder(o)).length
     : 0;
-  const rows = book.orders.filter(
-    (o) => (!current || current.id === o.event) && (!only || openOrder(o)),
+  const [past, setPast] = useState<Order[]>([]);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [before, setBefore] = useState<string>();
+  const historyVersion = before ? 0 : book.now;
+  useEffect(() => {
+    if (only || book.preview) return;
+    let stale = false;
+    setLoading(true);
+    setFailed(false);
+    void execute({ kind: "history", event: current?.id, before })
+      .then((r) => {
+        if (stale) return;
+        if (!r.history) throw Error();
+        const history = r.history;
+        setPast((old) => (before ? [...old, ...history] : history));
+        setMore(!!r.more);
+      })
+      .catch(() => {
+        if (!stale) setFailed(true);
+      })
+      .finally(() => {
+        if (!stale) setLoading(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [
+    only,
+    book.preview,
+    current?.id,
+    before,
+    attempt,
+    execute,
+    historyVersion,
+  ]);
+  const active = book.orders.filter(
+    (o) => (!current || current.id === o.event) && openOrder(o),
   );
+  const closed = book.preview
+    ? book.orders.filter(
+        (o) => (!current || current.id === o.event) && !openOrder(o),
+      )
+    : past;
+  const rows = only ? active : [...active, ...closed];
   return (
     <section className="panel box orders">
       <div className="row">
         <h2>我的订单</h2>
-        <button className="blue" onClick={() => set(!only)}>
+        <button
+          className="blue"
+          onClick={() => {
+            setBefore(undefined);
+            setPast([]);
+            setMore(false);
+            setFailed(false);
+            set(!only);
+          }}
+        >
           {only ? "查看全部" : "仅看挂单"}
         </button>
       </div>
@@ -395,8 +445,23 @@ export function Orders({
           );
         })
       ) : (
-        <p className="muted">{only ? "暂无未成交订单" : "暂无订单"}</p>
+        <p className="muted">
+          {only ? "暂无未成交订单" : loading || failed ? "" : "暂无订单"}
+        </p>
       )}
+      {!only &&
+        !book.preview &&
+        (loading ? (
+          <p role="status">正在读取历史订单…</p>
+        ) : failed ? (
+          <button className="blue" onClick={() => setAttempt((n) => n + 1)}>
+            重试加载
+          </button>
+        ) : more ? (
+          <button className="blue" onClick={() => setBefore(past.at(-1)?.id)}>
+            加载更早订单
+          </button>
+        ) : null)}
     </section>
   );
 }
@@ -404,7 +469,7 @@ export function Portfolio({
   book,
   leaderboard,
   ...actions
-}: Common & { leaderboard: () => void }) {
+}: Common & { leaderboard: () => void; execute: Execute }) {
   const account = wallet(book.markets, book.orders, book.viewer?.balance ?? 0);
   const holdings = book.markets
     .flatMap((m) =>
@@ -427,7 +492,7 @@ export function Portfolio({
       </div>
       <div className="panel stats">
         {[
-          ["总资产", account.assets],
+          ["参考总资产", account.assets],
           ["可用金牌", book.viewer?.balance ?? 0],
           ["买单冻结", account.frozen],
           ["持仓估值", account.positions],
@@ -472,7 +537,7 @@ export function Portfolio({
         {holdings.length > 0 && (
           <small>
             估值包含卖单冻结份额。每套按 1,000
-            金牌计入并在选项间分摊，剩余份额按最新成交价估值。缺价规则见玩法说明。
+            金牌计入并在选项间分摊，零散份额按本选项最新成交价估算，暂无成交时暂计零。持仓估值不参与排名。
           </small>
         )}
       </section>
