@@ -64,7 +64,21 @@ const sessionStorage = createSessionStorage<SessionData>({
   },
 });
 
-const createSessionMiddlewareRes = createSessionMiddleware(sessionStorage);
+// React Router keeps the cookie ID even when readData returns null. Don't
+// update a removed row or reuse an empty session ID at the next login.
+const createSessionMiddlewareRes = createSessionMiddleware<SessionData>(
+  {
+    ...sessionStorage,
+    async getSession(header, options) {
+      const session = await sessionStorage.getSession(header, options);
+      return session.id && Object.keys(session.data).length === 0
+        ? sessionStorage.getSession()
+        : session;
+    },
+  },
+  (before, after) =>
+    Object.keys(before).length > 0 || Object.keys(after).length > 0,
+);
 
 export const sessionMiddleware = createSessionMiddlewareRes[0];
 export const getSession = () => createSessionMiddlewareRes[1](getContext());
