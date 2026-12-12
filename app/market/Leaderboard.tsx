@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Coin, Icon } from "./art";
-import { type Book, number, timeText } from "./types";
+import { type Book, type Execute, number, timeText } from "./types";
 import { type Metric, rank } from "./valuation";
 
 const pageSize = 25;
-const labels = { assets: "总资产", profit: "总盈利", rate: "收益率" };
+const labels = { cash: "金牌余额", profit: "已结算盈利", rate: "收益率" };
 function profitText(n: number | null) {
   return n == null ? "—" : (n > 0 ? "+" : "") + number(n);
 }
@@ -161,16 +161,14 @@ function RankingHelp() {
           aria-label="排名规则"
         >
           <dl>
-            <dt>总资产</dt>
-            <dd>可用金牌 + 买单冻结金额 + 持仓估值</dd>
-            <dt>总盈利</dt>
-            <dd>总资产 − 初始金牌，包含持仓浮动盈亏</dd>
+            <dt>金牌余额</dt>
+            <dd>可用金牌 + 未成交买单冻结的金牌</dd>
+            <dt>已结算盈利</dt>
+            <dd>各已结算市场的净收益之和，包含交易和最终兑付。</dd>
             <dt>收益率</dt>
-            <dd>（总资产 − 初始金牌）÷ 初始金牌</dd>
+            <dd>已结算盈利 ÷ 初始金牌。初始金额缺失或为零时不参与此项排名。</dd>
           </dl>
-          <p>
-            每套按 1,000 金牌计，零散份额按最新成交价估值。成绩相同的选手并列。
-          </p>
+          <p>未结算持仓只在个人页估值。成绩相同的选手并列。</p>
         </div>
       )}
     </div>
@@ -179,12 +177,14 @@ function RankingHelp() {
 
 export function Leaderboard({
   book,
+  execute,
   portfolio,
 }: {
   book: Book;
+  execute: Execute;
   portfolio: () => void;
 }) {
-  const [metric, setMetric] = useState<Metric>("assets");
+  const [metric, setMetric] = useState<Metric>("profit");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [examples, setExamples] = useState(() => {
@@ -196,7 +196,36 @@ export function Leaderboard({
     }
   });
   const mine = useRef<HTMLTableRowElement>(null);
-  const { standings } = book;
+  const [data, setData] = useState<{
+    name: string;
+    rows: Book["standings"];
+    time: number;
+  }>();
+  const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const name = book.viewer?.name;
+  useEffect(() => {
+    if (!name || book.preview) return;
+    let stale = false;
+    setFailed(false);
+    void execute({ kind: "standings" })
+      .then((r) => {
+        if (stale) return;
+        if (!r.standings) throw Error();
+        setData({ name, rows: r.standings, time: book.now });
+      })
+      .catch(() => {
+        if (!stale) setFailed(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [name, book.preview, book.now, execute, refresh]);
+  const standings = book.preview
+    ? book.standings
+    : data?.name === name && data
+      ? data.rows
+      : [];
   const { rows, index, own } = useMemo(() => {
     const rows = rank(
       examples ? standings : standings.filter((r) => !r.sample),
@@ -240,7 +269,7 @@ export function Leaderboard({
         <div className="panel boardEmpty">
           <Icon name="trophy" size={38} />
           <h2>登录后查看资产榜</h2>
-          <p className="muted">比较选手的总盈利、收益率和虚拟金牌总资产。</p>
+          <p className="muted">比较选手的已结算盈利、收益率和金牌余额。</p>
           <a className="primary" href="/login?redirectTo=%2F%3Fleaderboard%3D1">
             登录 Codeforces
           </a>
@@ -256,6 +285,13 @@ export function Leaderboard({
           我的资产
         </button>
       </div>
+      {failed ? (
+        <button className="blue" onClick={() => setRefresh((v) => v + 1)}>
+          榜单更新失败，点击重试
+        </button>
+      ) : !book.preview && data?.name !== name ? (
+        <p role="status">正在读取榜单…</p>
+      ) : null}
       <div className="boardSummary">
         <Podium />
         <div>
@@ -265,15 +301,15 @@ export function Leaderboard({
           </strong>
         </div>
         <div>
-          <span>{metric === "profit" ? "我的总盈利" : "我的总资产"}</span>
+          <span>{metric !== "cash" ? "我的净盈利" : "我的金牌"}</span>
           <strong
-            className={metric === "profit" ? tone(own?.profit ?? null) : ""}
+            className={metric !== "cash" ? tone(own?.profit ?? null) : ""}
           >
             <Coin />
             {own
-              ? metric === "profit"
+              ? metric !== "cash"
                 ? profitText(own.profit)
-                : number(own.assets)
+                : number(own.cash)
               : "—"}
           </strong>
         </div>
@@ -290,7 +326,7 @@ export function Leaderboard({
       </div>
       <div className="row boardControls">
         <div className="boardTabs" role="group" aria-label="排序方式">
-          {(["profit", "rate", "assets"] as const).map((key) => (
+          {(["profit", "rate", "cash"] as const).map((key) => (
             <button
               key={key}
               aria-pressed={metric === key}
@@ -332,9 +368,9 @@ export function Leaderboard({
           )}
         </div>
       </div>
-      {metric === "profit" && (
+      {metric !== "cash" && (
         <small className="profitHint">
-          总盈利含持仓浮动盈亏。缺少初始金牌记录的账户不参与排名。
+          仅统计已结算市场，持仓估值不参与排名。
         </small>
       )}
       {book.preview && (
@@ -372,7 +408,7 @@ export function Leaderboard({
                 scope="col"
                 aria-sort={metric !== "rate" ? "descending" : undefined}
               >
-                {metric === "profit" ? "总盈利" : "总资产"}
+                {metric !== "cash" ? "已结算盈利" : "金牌余额"}
                 <span>（金牌）</span>
                 {metric !== "rate" && " ↓"}
               </th>
@@ -401,10 +437,8 @@ export function Leaderboard({
                     {r.me && <em>我</em>}
                   </div>
                 </th>
-                <td className={metric === "profit" ? tone(r.profit) : ""}>
-                  {metric === "profit"
-                    ? profitText(r.profit)
-                    : number(r.assets)}
+                <td className={metric !== "cash" ? tone(r.profit) : ""}>
+                  {metric !== "cash" ? profitText(r.profit) : number(r.cash)}
                 </td>
                 <td
                   className={tone(r.rate)}
@@ -418,7 +452,7 @@ export function Leaderboard({
             ))}
           </tbody>
         </table>
-        {!filtered.length && (
+        {!filtered.length && (book.preview || data?.name === name) && (
           <div className="boardEmpty" role="status">
             <p>{query.trim() ? "没有符合条件的选手" : "暂无可比较的成绩"}</p>
             {query.trim() && (
@@ -447,7 +481,11 @@ export function Leaderboard({
       </div>
       <div className="row boardInfo">
         <span>
-          {rows.length} 位选手 · {timeText(book.now).slice(11)} 更新
+          {rows.length} 位选手 ·{" "}
+          {timeText(book.preview ? book.now : (data?.time ?? book.now)).slice(
+            11,
+          )}{" "}
+          更新
         </span>
         <span>每 30 秒刷新</span>
       </div>

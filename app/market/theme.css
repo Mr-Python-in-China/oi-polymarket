@@ -2116,3 +2116,10 @@ body {
     font-size: 0.82rem;
   }
 }
+
+.pendingReceipt {
+  gap: 12px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}

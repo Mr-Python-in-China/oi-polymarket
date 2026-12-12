@@ -35,8 +35,8 @@ test("a full set is always worth 1000; booked legs add up to the portfolio", () 
     expect([...account.lines.values()].reduce((n, x) => n + x, 0)).toBe(7000);
   }
 });
-test("one missing price can be inferred, multiple unknowns do not fabricate value", () => {
-  expect(wallet([market([650, null], [2, 5])], [], 0).positions).toBe(3050);
+test("missing quotes never create a price for loose shares", () => {
+  expect(wallet([market([650, null], [2, 5])], [], 0).positions).toBe(2000);
   expect(wallet([market([650, null, null], [2, 5, 3])], [], 0).positions).toBe(
     2000,
   );
@@ -68,11 +68,11 @@ test("partial fills include only unused collateral, never closed orders or settl
 });
 test("ties use competition ranking; returns compare different starts and skip unavailable baselines", () => {
   const rows = [
-    score("B", 2400, 2000, false),
-    score("A", 2400, 2400, true),
-    score("C", 2000, 1000, false),
-    score("D", 1700, 0, false),
-    score("E", 500, null, false),
+    score("B", 2400, 400, 2000, false),
+    score("A", 2400, 0, 2400, true),
+    score("C", 2000, 1000, 1000, false),
+    score("D", 1700, 1700, 0, false),
+    score("E", 500, -250, null, false),
   ];
   expect(rank(rows).map((r) => [r.name, r.place])).toEqual([
     ["A", 1],
@@ -91,6 +91,7 @@ test("ties use competition ranking; returns compare different starts and skip un
     ["C", 1000],
     ["B", 400],
     ["A", 0],
+    ["E", -250],
   ]);
-  expect(score("t", 20000001, 20000000, true).rate).toBe(0.000005);
+  expect(score("t", 20000001, 1, 20000000, true).rate).toBe(0.000005);
 });

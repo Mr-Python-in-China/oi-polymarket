@@ -2,7 +2,8 @@
 import { z } from "zod";
 
 import prisma from "~/db";
-import { readBook } from "~/market/postgres";
+import { orderMessage } from "~/market/orders";
+import { readBook, readStandings, readHistory } from "~/market/postgres";
 import { type ResponseData, categories } from "~/market/types";
 import { getUser } from "~/utils/getUser";
 
@@ -16,6 +17,13 @@ const id = z
 const key = z.string().trim().min(1).max(128);
 const amount = z.number().int().positive().max(1000000);
 const command = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("receipt"), key }),
+  z.object({ kind: z.literal("standings") }),
+  z.object({
+    kind: z.literal("history"),
+    event: id.optional(),
+    before: id.optional(),
+  }),
   z.object({
     kind: z.literal("order"),
     event: id,
@@ -61,6 +69,28 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   const parsed = command.safeParse(raw);
   if (!parsed.success) return { error: "请检查选项、价格和数量，选项不能重复" };
   const c = parsed.data;
+  if (c.kind === "standings")
+    return { standings: await readStandings(user.id) };
+  if (c.kind === "history") return readHistory(user.id, c.event, c.before);
+  if (c.kind === "receipt") {
+    const order = await prisma.order.findUnique({
+      where: {
+        userId_idempotencyKey: { userId: user.id, idempotencyKey: c.key },
+      },
+      select: { id: true, status: true },
+    });
+    if (order)
+      return {
+        found: true,
+        message: "订单 #" + order.id + " · " + orderMessage(order.status),
+      };
+    const prior = await prisma.marketRequest.findUnique({
+      where: { userId_requestKey: { userId: user.id, requestKey: c.key } },
+    });
+    return prior
+      ? { found: true, message: "原操作已完成，请刷新查看" }
+      : { found: false };
+  }
   let created: string | undefined,
     message = "操作成功";
   try {
@@ -74,12 +104,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
           quantity: BigInt(c.quantity),
           idempotencyKey: c.key,
         });
-        message =
-          order.status === "FILLED"
-            ? "全部成交"
-            : order.status === "PARTIALLY_FILLED"
-              ? "已部分成交，其余份额已挂单"
-              : "挂单成功";
+        message = orderMessage(order.status);
         break;
       }
       case "preference":
@@ -168,11 +193,15 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
       "already filled": "订单已全部成交",
       Idempotency: "请求已处理，请刷新后再试",
     };
-    return {
-      error:
-        Object.entries(errors).find(([k]) => msg.includes(k))?.[1] ??
-        "未能执行，请刷新并核对订单",
-    };
+    const expected = Object.entries(errors).find(([k]) => msg.includes(k))?.[1];
+    if (expected) return { error: expected };
+    return { uncertain: true, error: "未收到确认，请先核对操作结果" };
   }
-  return { book: await readBook(), created, message };
+  // The write is committed. Failure to fetch a new snapshot must never be
+  // reported as a failed order or trigger a second write.
+  try {
+    return { book: await readBook(), created, message, committed: true };
+  } catch {
+    return { created, message, committed: true };
+  }
 }

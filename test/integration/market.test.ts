@@ -57,6 +57,9 @@ afterAll(async () => {
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();
 });
+const board = async () =>
+  (await marketAction({ kind: "standings" })).standings!;
+const history = async () => (await marketAction({ kind: "history" })).history!;
 test("market transport uses real PostgreSQL for quotes, wallet, access and settlement", async () => {
   const admin = await make("ADMIN"),
     member = await make("USER");
@@ -92,9 +95,9 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     quantity: 5,
   });
   expect(sale.book!.orders[0].state).toBe("OPEN");
-  expect(sale.book!.standings.find((row) => row.me)).toEqual({
+  expect((await board()).find((row) => row.me)).toEqual({
     name: admin.username,
-    assets: 20000000,
+    cash: 19994000,
     profit: 0,
     rate: 0,
     me: true,
@@ -107,11 +110,9 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     quantity: 2,
   });
   expect(bid.book!.viewer!.balance).toBe(19998980);
-  expect(bid.book!.standings.find((row) => row.me)?.assets).toBe(20000000);
-  const cancelled = await cmd("cancel", { id: bid.book!.orders[0].id });
-  expect(cancelled.book!.standings.find((row) => row.me)?.assets).toBe(
-    20000000,
-  );
+  expect((await board()).find((row) => row.me)?.cash).toBe(20000000);
+  await cmd("cancel", { id: bid.book!.orders[0].id });
+  expect((await board()).find((row) => row.me)?.cash).toBe(20000000);
   const order = await cmd("order", {
     choice,
     side: "BUY",
@@ -119,17 +120,16 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     quantity: 3,
   });
   expect(order.book!.viewer!.balance).toBe(19998050);
-  expect(order.book!.orders).toHaveLength(2);
-  expect(
-    order.book!.standings.find((row) => row.name === admin.username),
-  ).toEqual({
+  expect(order.book!.orders).toHaveLength(0);
+  expect(await history()).toHaveLength(2);
+  expect((await board()).find((row) => row.name === admin.username)).toEqual({
     name: admin.username,
-    assets: 20000000,
+    cash: 19995950,
     profit: 0,
     rate: 0,
     me: false,
   });
-  expect(order.book!.standings.find((row) => row.me)?.assets).toBe(20000000);
+  expect((await board()).find((row) => row.me)?.cash).toBe(19998050);
   const m = order.book!.markets.find((m) => m.id === event)!;
   expect(m.choices[0]).toMatchObject({
     price: 650,
@@ -157,16 +157,16 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   auth.actor = member;
   const settled = (await marketAction()).book!;
   expect(settled.viewer!.balance).toBe(20001050);
-  expect(settled.standings.find((row) => row.me)).toEqual({
+  expect((await board()).find((row) => row.me)).toEqual({
     name: member.username,
-    assets: 20001050,
+    cash: 20001050,
     profit: 1050,
     rate: 0.00525,
     me: true,
   });
-  expect(settled.standings.find((row) => row.name === admin.username)).toEqual({
+  expect((await board()).find((row) => row.name === admin.username)).toEqual({
     name: admin.username,
-    assets: 19998950,
+    cash: 19998950,
     profit: -1050,
     rate: -0.00525,
     me: false,
@@ -175,6 +175,8 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   const guest = (await marketAction()).book!;
   expect(guest.orders).toEqual([]);
   expect(guest.standings).toEqual([]);
+  for (const kind of ["history", "standings", "receipt"])
+    expect((await marketAction({ kind, key: "test" })).error).toBeTruthy();
   expect(guest.viewer).toBeNull();
   expect(JSON.stringify(guest)).not.toContain(member.username);
 });
@@ -230,7 +232,7 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
   await db.$executeRaw`UPDATE "Event" SET "examAt"=timezone('UTC',clock_timestamp())-interval '1 second' WHERE id=${BigInt(event!)}`;
   const next = await order("BUY", 650, 1);
   expect(next.book!.orders[0].state).toBe("OPEN");
-  expect(next.book!.orders[1].examCancelled).toBe(true);
+  expect((await history())[0].examCancelled).toBe(true);
   expect(next.book!.viewer?.balance).toBe(19999350);
   expect(
     (await send({ kind: "preference", enabled: false })).error,
@@ -239,7 +241,7 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
   const account = (await marketAction()).book!;
   expect(account.viewer?.balance).toBe(19993280);
   expect(account.markets.find((v) => v.id === event)!.choices[0].held).toBe(6);
-  expect(account.orders.filter((o) => o.examCancelled)).toHaveLength(2);
+  expect((await history()).filter((o) => o.examCancelled)).toHaveLength(2);
   auth.actor = b;
   expect((await marketAction()).book!.orders[0].state).toBe("OPEN");
   const batch = { kind: "cancelAll", key: randomUUID() };
@@ -250,5 +252,173 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
   auth.actor = admin;
   expect((await marketAction()).book!.orders[0].state).toBe("OPEN");
   await send({ kind: "cancelAll" });
+  auth.actor = undefined;
+});
+
+async function newMarket() {
+  const seller = await make("ADMIN"),
+    trader = await make("USER");
+  auth.actor = seller;
+  const { created: event, book } = await marketAction({
+    kind: "create",
+    title: "Test",
+    description: "test",
+    category: "NOI",
+    choices: ["A", "B"],
+    deadline: Date.now() + 600000,
+    key: randomUUID(),
+  });
+  const choice = book!.markets.find((m) => m.id === event)!.choices[0].id;
+  const action = {
+    kind: "order",
+    event: event!,
+    choice,
+    side: "BUY",
+    price: 500,
+    quantity: 100,
+    key: randomUUID(),
+  };
+  return { seller, trader, action };
+}
+test("an accepted order survives a failed snapshot, receipt lookup, cancellation and retry", async () => {
+  const { trader, seller, action } = await newMarket();
+  auth.actor = trader;
+  const fail = vi
+    .spyOn(db, "$transaction")
+    .mockRejectedValueOnce(new Error("simulated read outage"));
+  try {
+    expect(await marketAction(action)).toMatchObject({
+      committed: true,
+      message: "挂单成功",
+    });
+  } finally {
+    fail.mockRestore();
+  }
+  const key = action.key;
+  const receipt = () => marketAction({ kind: "receipt", key });
+  expect((await receipt()).found).toBe(true);
+  auth.actor = seller;
+  expect((await receipt()).found).toBe(false);
+  auth.actor = trader;
+  const restored = (await marketAction(action)).book!;
+  expect(restored.orders).toHaveLength(1);
+  expect(restored.viewer!.balance).toBe(19950000);
+  const id = restored.orders[0].id;
+  await marketAction({ kind: "cancel", id });
+  expect((await marketAction(action)).message).toMatch(/已撤销/);
+  expect((await receipt()).message).toMatch(/已撤销/);
+  expect((await history())[0].id).toBe(id);
+  expect(
+    (await marketAction({ ...action, key: randomUUID() })).book!.orders,
+  ).toHaveLength(1);
+  auth.actor = undefined;
+});
+test("last trades never change idle holders' cash, profit or rate until the market settles", async () => {
+  const { trader, seller, action } = await newMarket();
+  const other = await make("USER");
+  const { event } = action;
+  await marketAction({ kind: "set", event, quantity: 110, key: randomUUID() });
+  await marketAction({ kind: "set", event, quantity: -5, key: randomUUID() });
+  const order = async (
+    actor: typeof seller,
+    side: string,
+    price: number,
+    quantity: number,
+  ) => {
+    auth.actor = actor;
+    const result = await marketAction({
+      ...action,
+      side,
+      price,
+      quantity,
+      key: randomUUID(),
+    });
+    expect(result.error).toBeUndefined();
+  };
+  await order(seller, "SELL", 400, 100);
+  await order(trader, "BUY", 400, 100);
+  const before = (await board()).find((v) => v.me)!;
+  expect(before).toMatchObject({ cash: 19960000, profit: 0, rate: 0 });
+  await order(seller, "SELL", 900, 1);
+  await order(other, "BUY", 900, 1);
+  auth.actor = trader;
+  expect((await board()).find((v) => v.me)).toEqual(before);
+  await db.event.update({
+    where: { id: BigInt(event) },
+    data: { lockAt: new Date(0) },
+  });
+  auth.actor = seller;
+  for (let i = 0; i < 2; i++) {
+    const result = await marketAction({
+      kind: "settle",
+      event,
+      choice: action.choice,
+    });
+    expect(result.error).toBeUndefined();
+    const rows = (await board()).filter((v) =>
+      [trader.username, seller.username, other.username].includes(v.name),
+    );
+    expect(rows.find((v) => v.name === trader.username)?.profit).toBe(60000);
+    expect(rows.find((v) => v.me)?.profit).toBe(-60100);
+    expect(rows.reduce((n, r) => n + r.profit!, 0)).toBe(0);
+  }
+  auth.actor = undefined;
+});
+test("trade timestamps exactly match accepted UTC under UTC and Shanghai sessions", async () => {
+  const { seller, trader, action } = await newMarket();
+  const e = BigInt(action.event),
+    c = BigInt(action.choice);
+  await db.$executeRaw`SELECT exchange_set(${seller.id},${e},2,'mint')`;
+  await db.$executeRaw`SELECT submit_order(${seller.id},${e},${c},'SELL',200,2,'ask')`;
+  for (const zone of ["UTC", "Asia/Shanghai"]) {
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('TimeZone',${zone},true)`;
+      await tx.$executeRaw`SELECT submit_order(${trader.id},${e},${c},'BUY',200,1,${zone})`;
+      const rows = await tx.$queryRaw<
+        { ok: boolean }[]
+      >`SELECT t."createdAt"=o."createdAt" ok FROM "Trade" t JOIN "Order" o ON o.id=t."takerOrderId" WHERE o."userId"=${trader.id} AND o."idempotencyKey"=${zone}`;
+      expect(rows).toEqual([{ ok: true }]);
+    });
+  }
+  auth.actor = undefined;
+});
+test("large history keeps lifetime turnover, limits the chart and pages closed orders by id", async () => {
+  const { seller, trader, action } = await newMarket();
+  const e = BigInt(action.event),
+    c = BigInt(action.choice);
+  await db.$executeRaw`SELECT exchange_set(${seller.id},${e},250,'mint')`;
+  await db.$executeRaw`SELECT submit_order(${seller.id},${e},${c},'SELL',230,250,'ask')`;
+  await db.$executeRaw`SELECT submit_order(${trader.id},${e},${c},'BUY',230,1,n::text) FROM generate_series(1,250) n`;
+  auth.actor = trader;
+  const feed = (await marketAction()).book!;
+  expect(feed.standings).toEqual([]);
+  expect(feed.orders).toEqual([]);
+  const market = feed.markets.find((x) => x.id === action.event)!;
+  expect(market.volume).toBe(57500);
+  expect(market.choices[0].history).toHaveLength(240);
+  const first = await history();
+  expect(first).toHaveLength(50);
+  const second = await marketAction({
+    kind: "history",
+    event: action.event,
+    before: first.at(-1)!.id,
+  });
+  expect(second.more).toBe(true);
+  expect(new Set([...first, ...second.history!].map((r) => r.id)).size).toBe(
+    100,
+  );
+  auth.actor = undefined;
+});
+test("holding the submit gate in one market does not block an unrelated market", async () => {
+  const left = await newMarket(),
+    right = await newMarket();
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT enter_market(${BigInt(left.action.event)})`;
+    await db.$transaction(async (tx2) => {
+      await tx2.$executeRaw`SET LOCAL lock_timeout='1s'`;
+      await tx2.$executeRaw`SELECT submit_order(${right.trader.id},${BigInt(right.action.event)},${BigInt(right.action.choice)},'BUY',10,1,'independent')`;
+    });
+  });
+  expect(await db.order.count({ where: { userId: right.trader.id } })).toBe(1);
   auth.actor = undefined;
 });
