@@ -1,4 +1,11 @@
-import { useEffect, useState, useRef } from "react";
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  type MouseEvent,
+} from "react";
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Leaderboard } from "./Leaderboard";
@@ -131,9 +138,13 @@ function Card({
 }
 function History({ c, now }: { c: Choice; now: number }) {
   const [range, set] = useState(7);
-  const points = range
-    ? c.history.filter(([t]) => t >= now - range * 86400000 - 10000)
-    : c.history;
+  const points = useMemo(
+    () =>
+      range
+        ? c.history.filter(([t]) => t >= now - range * 86400000 - 10000)
+        : c.history,
+    [c.history, now, range],
+  );
   const delta =
     c.price != null && points.length > 1 ? c.price - points[0][1] : 0;
   return (
@@ -290,27 +301,56 @@ function Sheet({
     </dialog>
   );
 }
+function readView(book: Book, search: string, eventId?: string) {
+  const p = new URLSearchParams(search);
+  const requested = Number(p.get("outcome"));
+  const market = eventId
+    ? book.markets.find((m) => m.id === eventId)
+    : undefined;
+  return {
+    eventId,
+    mode: eventId
+      ? "detail"
+      : p.has("leaderboard")
+        ? "leaderboard"
+        : p.has("portfolio") && book.viewer
+          ? "portfolio"
+          : "home",
+    query: p.get("q") ?? "",
+    category: p.get("category") ?? "热门",
+    choice:
+      Number.isInteger(requested) && market?.choices[requested] ? requested : 0,
+    modal: p.has("create") && book.viewer?.admin ? "create" : "",
+  };
+}
+
 export function MarketApp({
   initial,
-  eventId,
+  initialSearch = "",
+  eventId: initialEvent,
   execute,
 }: {
   initial: Book;
+  initialSearch?: string;
   eventId?: string;
   execute: Execute;
 }) {
+  const [first] = useState(() =>
+    readView(initial, initialSearch, initialEvent),
+  );
   const [book, setBook] = useState(initial),
-    [query, setQuery] = useState(""),
-    [category, setCategory] = useState("热门"),
+    [eventId, setEventId] = useState(first.eventId),
+    [query, setQuery] = useState(first.query),
+    [category, setCategory] = useState(first.category),
     [filter, setFilter] = useState("全部"),
     [sort, setSort] = useState("默认排序");
-  const [mode, setMode] = useState(eventId ? "detail" : "home"),
-    [modal, setModal] = useState(""),
+  const [mode, setMode] = useState(first.mode),
+    [modal, setModal] = useState(first.modal),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [error, setError] = useState(""),
     [marks, setMarks] = useState<string[]>([]),
-    [choice, setChoice] = useState(0),
+    [choice, setChoice] = useState(first.choice),
     [limit, setLimit] = useState(12);
   const [priceHint, setHint] = useState<{ side: Side; price: number } | null>(
     null,
@@ -319,21 +359,82 @@ export function MarketApp({
     lock = useRef(false),
     version = useRef(0);
   const { viewer, markets, now } = book;
-  const m = markets.find((v) => v.id === eventId);
-  useEffect(() => {
-    const p = new URLSearchParams(location.search);
-    if (m) {
-      const n = Number(p.get("outcome"));
-      if (Number.isInteger(n) && m.choices[n]) setChoice(n);
+  const m = eventId ? markets.find((v) => v.id === eventId) : undefined;
+  const live = useRef(initial);
+  const lastRead = useRef(0);
+  function showView(next: ReturnType<typeof readView>) {
+    setEventId(next.eventId);
+    setMode(next.mode);
+    setChoice(next.choice);
+    setCategory(next.category);
+    setQuery(next.query);
+    setFilter("全部");
+    setSort("默认排序");
+    setLimit(12);
+    setHint(null);
+    setError("");
+    setModal(next.modal);
+  }
+  // The private client has a complete book already. Keep ordinary links usable
+  // in new tabs and leave authentication and unknown routes to the browser.
+  function navigate(path: string, data = book) {
+    const url = new URL(path, location.href);
+    const id = url.pathname.split("/")[2];
+    if (!data.preview && (eventId || id)) {
+      location.assign(path);
+      return;
     }
-    if (p.has("portfolio")) setMode("portfolio");
-    if (p.has("leaderboard")) setMode("leaderboard");
-    if (p.has("create") && viewer?.admin) setModal("create");
-    if (p.has("q")) setQuery(p.get("q") ?? "");
-    if (p.has("category")) setCategory(p.get("category") ?? "热门");
+    if (url.href !== location.href) {
+      if (data.preview && mode === "home" && query.trim())
+        history.replaceState(null, "", "/?q=" + encodeURIComponent(query));
+      if (data.preview) history.pushState(null, "", url);
+      else history.replaceState(history.state, "", url);
+    }
+    showView(readView(data, url.search, id));
+    window.scrollTo(0, 0);
+  }
+  function follow(e: MouseEvent<HTMLDivElement>) {
+    if (
+      !book.preview ||
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return;
+    const a = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
+    if (
+      !a ||
+      a.target ||
+      a.hasAttribute("download") ||
+      a.origin !== location.origin ||
+      a.hash
+    )
+      return;
+    if (a.pathname !== "/" && !/^\/event\/\d+$/.test(a.pathname)) return;
+    e.preventDefault();
+    navigate(a.pathname + a.search);
+  }
+  useEffect(() => {
+    if (!initial.preview) return;
+    function restore() {
+      showView(
+        readView(
+          live.current,
+          location.search,
+          location.pathname.split("/")[2],
+        ),
+      );
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [initial.preview]);
+  useEffect(() => {
     try {
       const a = JSON.parse(localStorage.getItem("oim:bookmarks") ?? "[]");
-      if (Array.isArray(a)) setMarks(a);
+      if (Array.isArray(a) && a.length) setMarks(a);
     } catch {}
     function hotkey(e: KeyboardEvent) {
       if (
@@ -346,22 +447,41 @@ export function MarketApp({
       }
     }
     window.addEventListener("keydown", hotkey);
+    let pending = false,
+      disposed = false;
+    lastRead.current = Date.now();
     async function refresh() {
-      if (document.hidden || lock.current) return;
+      if (
+        document.hidden ||
+        lock.current ||
+        pending ||
+        Date.now() - lastRead.current < 3500
+      )
+        return;
       const v = version.current;
+      pending = true;
       try {
         const r = await execute();
-        if (r.book && version.current === v && !lock.current) {
-          setBook(r.book);
+        if (disposed || version.current !== v || lock.current) return;
+        if (r.error || (!r.book && !r.checkedAt)) throw new Error();
+        const next = r.book ?? { ...live.current, now: r.checkedAt! };
+        live.current = next;
+        lastRead.current = Date.now();
+        startTransition(() => {
+          setBook(next);
           setNotice((s) => (s.startsWith("连接中断") ? "" : s));
-        }
+        });
       } catch {
-        setNotice("连接中断，正在尝试刷新行情");
+        if (!disposed && version.current === v)
+          setNotice("连接中断，正在尝试刷新行情");
+      } finally {
+        pending = false;
       }
     }
     const timer = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     return () => {
+      disposed = true;
       window.removeEventListener("focus", refresh);
       clearInterval(timer);
       window.removeEventListener("keydown", hotkey);
@@ -383,44 +503,14 @@ export function MarketApp({
     } catch {}
   }
   function home(cat = "热门") {
-    if (eventId) {
-      location.assign("/?category=" + encodeURIComponent(cat));
-      return;
-    }
-    setMode("home");
-    setCategory(cat);
-    setQuery("");
-    setFilter("全部");
-    setSort("默认排序");
-    setLimit(12);
-    setError("");
-    history.replaceState(null, "", "/");
+    navigate(cat === "热门" ? "/" : "/?category=" + encodeURIComponent(cat));
   }
   function leaderboard() {
-    if (eventId) {
-      location.assign("/?leaderboard=1");
-      return;
-    }
-    setMode("leaderboard");
-    setQuery("");
-    setError("");
-    history.replaceState(null, "", "/?leaderboard=1");
-    window.scrollTo(0, 0);
+    navigate("/?leaderboard=1");
   }
   function portfolio() {
-    if (!viewer) {
-      location.assign("/login");
-      return;
-    }
-    if (eventId) {
-      location.assign("/?portfolio=1");
-      return;
-    }
-    setMode("portfolio");
-    window.scrollTo(0, 0);
-    setQuery("");
-    setError("");
-    history.replaceState(null, "", "/?portfolio=1");
+    if (!viewer) location.assign("/login");
+    else navigate("/?portfolio=1");
   }
   const retry = useRef<{ cmd: string; key: string } | null>(null);
   async function send(action: Action) {
@@ -440,10 +530,12 @@ export function MarketApp({
         return false;
       }
       retry.current = null;
+      lastRead.current = Date.now();
+      live.current = res.book;
       setBook(res.book);
       setNotice(res.message || "操作已完成");
       setModal("");
-      if (res.created) location.assign("/event/" + res.created);
+      if (res.created) navigate("/event/" + res.created, res.book);
       return true;
     } catch {
       setError("连接失败，请核对订单后重试。相同请求不会重复扣款。");
@@ -459,46 +551,57 @@ export function MarketApp({
     setHint(null);
   };
   const actions = { send, busy };
-  const active = markets.filter((v) => status(v, now) === "进行中");
-  const ranked = active.slice().sort((a, b) => b.volume - a.volume);
-  const showFeature =
-    ranked.length >= 4 &&
-    category === "热门" &&
-    !query &&
-    filter === "全部" &&
-    sort === "默认排序";
-  const rows = markets.filter(
-    (v) =>
-      (category === "热门" ||
-        (category === "收藏" && marks.includes(v.id)) ||
-        category === v.category) &&
-      (!query ||
-        (
-          v.title +
-          " " +
-          v.category +
-          " " +
-          v.choices.map((c) => c.title).join(" ")
-        )
-          .toLowerCase()
-          .includes(query.toLowerCase().trim())) &&
-      (filter === "全部" || status(v, now) === filter),
+  const ranked = useMemo(
+    () =>
+      mode === "home" &&
+      category === "热门" &&
+      !query &&
+      filter === "全部" &&
+      sort === "默认排序"
+        ? markets
+            .filter((v) => status(v, now) === "进行中")
+            .sort((a, b) => b.volume - a.volume)
+        : [],
+    [markets, mode, category, query, filter, sort, now],
   );
-  if (sort === "成交额最高") rows.sort((a, b) => b.volume - a.volume);
-  if (sort === "即将截止")
-    rows.sort(
-      (a, b) =>
-        (a.deadline <= now ? Infinity : a.deadline) -
-        (b.deadline <= now ? Infinity : b.deadline),
+  const showFeature = ranked.length >= 4;
+  const rows = useMemo(() => {
+    if (mode !== "home") return [];
+    const term = query.toLowerCase().trim();
+    const rows = markets.filter(
+      (v) =>
+        (category === "热门" ||
+          (category === "收藏" && marks.includes(v.id)) ||
+          category === v.category) &&
+        (!query ||
+          (
+            v.title +
+            " " +
+            v.category +
+            " " +
+            v.choices.map((c) => c.title).join(" ")
+          )
+            .toLowerCase()
+            .includes(term)) &&
+        (filter === "全部" || status(v, now) === filter),
     );
-  if (sort === "最新发布") rows.sort((a, b) => +b.id - +a.id);
+    if (sort === "成交额最高") rows.sort((a, b) => b.volume - a.volume);
+    if (sort === "即将截止")
+      rows.sort(
+        (a, b) =>
+          (a.deadline <= now ? Infinity : a.deadline) -
+          (b.deadline <= now ? Infinity : b.deadline),
+      );
+    if (sort === "最新发布") rows.sort((a, b) => +b.id - +a.id);
+    return rows;
+  }, [mode, markets, category, marks, query, filter, sort, now]);
   const selected = m?.choices[choice] ?? m?.choices[0];
   function dialog(s: string) {
     setError("");
     setModal(s);
   }
   return (
-    <div className="oi">
+    <div className="oi" onClick={follow}>
       <header>
         <div className="wrap top">
           <div className="brandEnd">
@@ -519,7 +622,8 @@ export function MarketApp({
               onChange={(e) => {
                 setQuery(e.target.value);
                 if (!eventId) {
-                  if (mode !== "home") history.replaceState(null, "", "/");
+                  if (mode !== "home" || location.search)
+                    history.replaceState(history.state, "", "/");
                   setMode("home");
                   setCategory("热门");
                   setFilter("全部");
@@ -528,7 +632,7 @@ export function MarketApp({
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && eventId)
-                  location.assign("/?q=" + encodeURIComponent(query));
+                  navigate("/?q=" + encodeURIComponent(query));
                 if (e.key === "Escape") setQuery("");
               }}
             />
@@ -934,7 +1038,11 @@ export function MarketApp({
               </p>
               <h3>资产榜</h3>
               <p>
-                按总资产或收益率比较成绩。登录后可查看选手名、总资产和收益率。个人持仓、挂单和可用余额仅对本人可见。
+                登录后可比较选手的总资产和收益率。持仓和挂单明细仅本人可见。初始金额缺失或为零时只参加总资产排名。
+              </p>
+              <p>
+                缺少一个报价时，用 1,000
+                减去其余选项的价格，最低计零。多个选项缺价时，未成套的缺价份额暂计零。
               </p>
               <h3>结算</h3>
               <p>

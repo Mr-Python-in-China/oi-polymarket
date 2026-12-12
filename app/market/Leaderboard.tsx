@@ -1,18 +1,22 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Coin, Icon } from "./art";
 import { type Book, number, timeText } from "./types";
 import { type Metric, rank } from "./valuation";
 
+const pageSize = 25;
+const rates = [2, 3, 6].map(
+  (maximumFractionDigits) =>
+    new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits,
+    }),
+);
 const rateText = (n: number | null) =>
   n === null
     ? "—"
     : (n > 0 ? "+" : "") +
-      n.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits:
-          Math.abs(n) >= 1 ? 2 : Math.abs(n) >= 0.01 ? 3 : 6,
-      }) +
+      rates[Math.abs(n) >= 1 ? 0 : Math.abs(n) >= 0.01 ? 1 : 2].format(n) +
       "%";
 const tone = (n: number | null) =>
   n === null || n === 0 ? "" : n > 0 ? "green" : "red";
@@ -103,6 +107,70 @@ function initialBadge(name: string) {
   );
 }
 
+function RankingHelp() {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const note = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: Event) {
+      const target = e.target as Node;
+      if (!note.current?.contains(target) && !trigger.current?.contains(target))
+        setOpen(false);
+    }
+    function dismiss(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [open]);
+  return (
+    <div className="rankingTitle">
+      <h1>资产排行榜</h1>
+      <button
+        type="button"
+        ref={trigger}
+        className="rankingHint"
+        aria-label="查看排名规则"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="info" size={18} />
+      </button>
+      {open && (
+        <div
+          ref={note}
+          className="rankingNote"
+          id={id}
+          role="region"
+          aria-label="排名规则"
+        >
+          <dl>
+            <dt>总资产</dt>
+            <dd>可用金牌 + 买单冻结金额 + 持仓估值</dd>
+            <dt>收益率</dt>
+            <dd>（总资产 − 初始金牌）÷ 初始金牌</dd>
+          </dl>
+          <p>
+            每套按 1,000 金牌计，零散份额按最新成交价估值。成绩相同的选手并列。
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Leaderboard({
   book,
   portfolio,
@@ -112,7 +180,7 @@ export function Leaderboard({
 }) {
   const [metric, setMetric] = useState<Metric>("assets");
   const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(25);
+  const [page, setPage] = useState(0);
   const [examples, setExamples] = useState(() => {
     if (!book.preview) return false;
     try {
@@ -122,19 +190,39 @@ export function Leaderboard({
     }
   });
   const mine = useRef<HTMLTableRowElement>(null);
-  const rows = rank(
-    book.standings.filter((r) => !r.sample || examples),
-    metric,
-  );
-  const index = rows.findIndex((r) => r.me);
+  const { standings } = book;
+  const { rows, index, own } = useMemo(() => {
+    const rows = rank(
+      examples ? standings : standings.filter((r) => !r.sample),
+      metric,
+    );
+    return {
+      rows,
+      index: rows.findIndex((r) => r.me),
+      own: standings.find((r) => r.me),
+    };
+  }, [standings, examples, metric]);
   const me = rows[index];
-  const own = book.standings.find((r) => r.me);
-  const filtered = rows.filter((r) =>
-    r.name.toLowerCase().includes(query.trim().toLowerCase()),
+  const keyword = query.trim().toLowerCase();
+  const filtered = useMemo(
+    () =>
+      keyword
+        ? rows.filter((r) => r.name.toLowerCase().includes(keyword))
+        : rows,
+    [keyword, rows],
   );
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  const start = current * pageSize;
+  const table = useRef<HTMLDivElement>(null);
+  function changePage(next: number) {
+    setPage(next);
+    table.current?.scrollIntoView({ block: "start" });
+  }
   function locate() {
+    if (index < 0) return;
     setQuery("");
-    setLimit(Math.max(limit, index + 1));
+    setPage(Math.floor(index / pageSize));
     requestAnimationFrame(() =>
       mine.current?.scrollIntoView({ block: "center" }),
     );
@@ -156,7 +244,7 @@ export function Leaderboard({
   return (
     <section className="portfolio board">
       <div className="row">
-        <h1>资产排行榜</h1>
+        <RankingHelp />
         <button className="viewbtn boardWallet" onClick={portfolio}>
           <Icon name="portfolio" size={16} />
           我的资产
@@ -196,7 +284,7 @@ export function Leaderboard({
               aria-pressed={metric === key}
               onClick={() => {
                 setMetric(key);
-                setLimit(25);
+                setPage(0);
               }}
             >
               {key === "assets" ? "总资产" : "收益率"}
@@ -212,7 +300,7 @@ export function Leaderboard({
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              setLimit(25);
+              setPage(0);
             }}
           />
         </label>
@@ -235,14 +323,14 @@ export function Leaderboard({
               } catch {}
               setExamples(!examples);
               setQuery("");
-              setLimit(25);
+              setPage(0);
             }}
           >
             {examples ? "隐藏模拟选手" : "显示模拟选手"}
           </button>
         </div>
       )}
-      <div className="panel scoreTable">
+      <div className="panel scoreTable" ref={table}>
         <table aria-label={metric === "assets" ? "总资产排名" : "收益率排名"}>
           <thead>
             <tr>
@@ -264,7 +352,7 @@ export function Leaderboard({
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, limit).map((r) => (
+            {filtered.slice(start, start + pageSize).map((r) => (
               <tr
                 key={r.name}
                 ref={r.me ? mine : undefined}
@@ -301,10 +389,21 @@ export function Leaderboard({
             )}
           </div>
         )}
-        {filtered.length > limit && (
-          <button className="more soft" onClick={() => setLimit((n) => n + 25)}>
-            加载更多
-          </button>
+        {pages > 1 && (
+          <div className="pageNav">
+            <button disabled={!current} onClick={() => changePage(current - 1)}>
+              上一页
+            </button>
+            <span aria-live="polite">
+              {current + 1} / {pages}
+            </span>
+            <button
+              disabled={current + 1 === pages}
+              onClick={() => changePage(current + 1)}
+            >
+              下一页
+            </button>
+          </div>
         )}
       </div>
       <div className="row boardInfo">
@@ -313,22 +412,6 @@ export function Leaderboard({
         </span>
         <span>每 30 秒刷新</span>
       </div>
-      <details className="boardRules">
-        <summary>排名和估值规则</summary>
-        <p>
-          总资产 = 可用金牌 + 未成交买单冻结的金牌 +
-          持仓估值。挂在卖单上的份额也计入持仓。
-        </p>
-        <p>
-          同一市场每个选项各一份组成一套，每套值 1,000
-          金牌。其余份额按最新成交价估值。仅一个选项缺价时，用 1,000
-          减去其他选项价格之和，最低计 0。多个选项缺价时，缺价的零散份额暂计 0。
-        </p>
-        <p>
-          收益率 =（总资产 − 初始金牌）÷
-          初始金牌。初始金额缺失或为零时不参加收益率排名。收益率排名保留六位小数，表格简略显示。相同成绩并列，后续名次顺延。估值会随成交变化，金牌仅供模拟。
-        </p>
-      </details>
     </section>
   );
 }

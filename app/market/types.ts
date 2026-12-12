@@ -77,6 +77,7 @@ export type Action = (
 ) & { key?: string };
 export type ResponseData = {
   book?: Book;
+  checkedAt?: number;
   error?: string;
   message?: string;
   created?: string;
@@ -86,8 +87,10 @@ export const openOrder = (o: Order) =>
   o.state === "OPEN" || o.state === "PARTIALLY_FILLED";
 export const pct = (price: number | null) =>
   price == null ? "—" : Number((price / 10).toFixed(1)) + "%";
-export const number = (amount: number) =>
-  amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const formatAmount = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 1,
+});
+export const number = (amount: number) => formatAmount.format(amount);
 export const compact = (n: number) =>
   n >= 1e8
     ? number(n / 1e8) + "亿"

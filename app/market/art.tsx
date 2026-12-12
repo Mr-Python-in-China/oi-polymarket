@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { type Point, pct, timeText } from "./types";
 const paths = {
@@ -240,27 +240,37 @@ export function Trend({
   points: Point[];
   mini?: boolean;
 }) {
-  const [focus, setFocus] = useState<number | null>(null);
-  const uid = useId().replaceAll(":", "");
   if (points.length < 2)
     return mini ? null : (
       <div className="quietChart">
         {points.length ? "再成交一笔即可显示价格走势" : "暂无成交记录"}
       </div>
     );
-  const ys = points.map((p) => p[1]),
-    t0 = points[0][0],
-    t1 = points.at(-1)![0];
-  const low = Math.max(0, Math.floor((Math.min(...ys) - 25) / 50) * 50),
-    high = Math.min(1000, Math.ceil((Math.max(...ys) + 25) / 50) * 50);
-  const X = (i: number) =>
-    t1 === t0
-      ? (600 * i) / (points.length - 1)
-      : (600 * (points[i][0] - t0)) / (t1 - t0);
-  const Y = (v: number) => 6 + (142 * (high - v)) / Math.max(1, high - low);
-  const d = points
-    .map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p[1]).toFixed(1))
-    .join(" ");
+  return <Plot points={points} mini={mini} />;
+}
+
+function Plot({ points, mini }: { points: Point[]; mini: boolean }) {
+  const [focus, setFocus] = useState<number | null>(null);
+  const uid = useId().replaceAll(":", "");
+  // Moving the crosshair only changes the cursor, not the SVG geometry.
+  const { ys, low, high, X, Y, d, xs } = useMemo(() => {
+    const ys = points.map((p) => p[1]),
+      t0 = points[0][0],
+      t1 = points.at(-1)![0];
+    const low = Math.max(0, Math.floor((Math.min(...ys) - 25) / 50) * 50),
+      high = Math.min(1000, Math.ceil((Math.max(...ys) + 25) / 50) * 50);
+    const X = (i: number) =>
+      t1 === t0
+        ? (600 * i) / (points.length - 1)
+        : (600 * (points[i][0] - t0)) / (t1 - t0);
+    const Y = (v: number) => 6 + (142 * (high - v)) / Math.max(1, high - low);
+    const d = points
+      .map(
+        (p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p[1]).toFixed(1),
+      )
+      .join(" ");
+    return { ys, low, high, X, Y, d, xs: points.map((_, i) => X(i)) };
+  }, [points]);
   const stroke = mini
     ? ys[ys.length - 1] >= ys[0]
       ? "#09ac74"
@@ -277,11 +287,16 @@ export function Trend({
           : (e) => {
               const box = e.currentTarget.getBoundingClientRect(),
                 x = (600 * (e.clientX - box.left)) / box.width;
-              let nearest = 0;
-              points.forEach((_, i) => {
-                if (Math.abs(X(i) - x) < Math.abs(X(nearest) - x)) nearest = i;
-              });
-              setFocus(nearest);
+              let left = 0,
+                right = xs.length - 1;
+              while (left < right) {
+                const mid = (left + right) >>> 1;
+                if (xs[mid] < x) left = mid + 1;
+                else right = mid;
+              }
+              const nearest =
+                left && x - xs[left - 1] <= xs[left] - x ? left - 1 : left;
+              if (nearest !== focus) setFocus(nearest);
             }
       }
     >
