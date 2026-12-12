@@ -104,6 +104,9 @@ describe("createEvent", () => {
 
   it.each([
     { title: "" },
+    { title: "   " },
+    { lockAt: "2020-01-01T00:00:00Z" },
+    { choices: [{ title: "Yes" }, { title: " Yes " }] },
     { description: "" },
     { lockAt: "2030-01-01" },
     { choices: [{ title: "Yes" }] },
@@ -119,7 +122,7 @@ describe("createEvent", () => {
   it("accepts sixteen choices", async () => {
     await createEvent({
       ...input,
-      choices: Array.from({ length: 16 }, () => ({ title: "Choice" })),
+      choices: Array.from({ length: 16 }, (_, i) => ({ title: "Choice" + i })),
     });
     expect(mocks.create).toHaveBeenCalledOnce();
   });

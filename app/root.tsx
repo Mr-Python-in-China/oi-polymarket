@@ -10,10 +10,10 @@ import {
 import type { Route } from "./+types/root";
 import { contextStorageMiddleware } from "./context";
 import { sessionMiddleware } from "./sessions";
-
-import "./app.css";
 import { getUser } from "./utils/getUser";
 import { UserContextProvider } from "./utils/userContext";
+
+import stylesheet from "./market/theme.css?url";
 
 export const middleware: Route.MiddlewareFunction[] = [
   contextStorageMiddleware,
@@ -21,24 +21,16 @@ export const middleware: Route.MiddlewareFunction[] = [
 ];
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  {
-    rel: "preconnect",
-    href: "https://fonts.gstatic.com",
-    crossOrigin: "anonymous",
-  },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
-  },
+  { rel: "stylesheet", href: stylesheet },
 ];
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
   return (
-    <html lang="en">
+    <html lang="zh-CN">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>OI Market · 竞赛预测</title>
         <Meta />
         <Links />
       </head>
@@ -75,23 +67,30 @@ export const ServerComponent = async () => {
 };
 
 export const ErrorBoundary = ({ error }: Route.ErrorBoundaryProps) => {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
+  let message = "暂时无法加载";
+  let details = "请刷新后重试。";
   let stack: string | undefined;
 
   if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
+    message = String(error.status);
     details =
       error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
+        ? "没有找到这个页面"
+        : error.status === 401
+          ? "请先登录并确认你有相应权限。"
+          : error.status === 403
+            ? "当前账号没有操作权限。"
+            : error.status === 400
+              ? "请求无效或已过期，请重新操作。"
+              : error.statusText || details;
   } else if (import.meta.env.DEV && error && error instanceof Error) {
     details = error.message;
     stack = error.stack;
   }
 
   return (
-    <main>
+    <main className="authbox">
+      <a href="/">返回市场</a>
       <h1>{message}</h1>
       <p>{details}</p>
       {stack && (

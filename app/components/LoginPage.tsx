@@ -19,7 +19,7 @@ const LoginPage: FC<{
           response_type: "code",
           client_id: clientId,
           redirect_uri: `${window.location.origin}/oauth/callback`,
-          scope: "openid profile",
+          scope: "openid",
           state: Array.from(
             new TextEncoder().encode(
               oauthStateZ.encode({
@@ -34,7 +34,7 @@ const LoginPage: FC<{
   );
 
   return (
-    <div>
+    <div className="authbox">
       <h1>登录</h1>
       <Button onClick={onClickLogin}>使用 Codeforces 登录</Button>
     </div>

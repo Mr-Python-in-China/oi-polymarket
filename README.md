@@ -1,141 +1,56 @@
-# Welcome to React Router! (Experimental RSC)
+# OI Market
 
-⚠️ **EXPERIMENTAL**: This template demonstrates React Server Components with React Router. This is experimental technology and not recommended for production use.
+面向算法竞赛的虚拟金牌预测市场。使用 React Router RSC、React 19、TypeScript、Prisma 与 PostgreSQL 18。金牌仅用于模拟，不支持充值、提现或现金兑换。
 
-A modern template for exploring React Server Components (RSC) with React Router, powered by Vite.
+## 本地运行
 
-## Features
+项目使用 `.nvmrc` 中的 Node.js 版本和 `package.json` 固定的 pnpm 版本。先创建两个不同的 PostgreSQL 18 数据库。已有环境升级前先阅读下面的迁移说明。
 
-- 🧪 **Experimental React Server Components**
-- 🚀 Server-side rendering with RSC
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization with Vite
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-- 📚 [React Server Components guide](https://reactrouter.com/how-to/react-server-components)
+1. 将 `.env.example` 复制为 `.env`。填写 `DATABASE_URL` 和高强度随机 `SESSION_SECRET`，例如使用 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` 在自己电脑上生成。不要把密钥写入源码。
+2. 测试时在运行命令的环境中导出 `TEST_DATABASE_URL`，指向闲置的专用测试库。开发容器通过 Compose 提供两个数据库地址。
+3. 在项目根目录按顺序执行以下命令。
 
-## Getting Started
-
-### Installation
-
-Install the dependencies:
-
-```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
-
-```bash
-npm run dev
-```
-
-Your application will be available at `http://localhost:12968`.
-
-## Tests
-
-Run both test projects with `pnpm test`, or only the database-independent Node
-unit tests with `pnpm run test:unit`. Run only integration tests with
-`pnpm run test:integration`. All projects share `vitest.config.ts`, without
-loading the React Router RSC plugins. Unit tests mock database and authentication
-dependencies; they do not verify the RSC transport or session middleware.
-
-The default Vitest configuration registers named `unit` and `integration`
-projects so the VS Code Vitest extension can discover both. Refresh the test
-explorer or reload the VS Code window after changing the configuration.
-Running all tests requires `TEST_DATABASE_URL`; selecting only `unit` does not.
-
-### Coverage
-
-Run `pnpm run test:coverage` for both projects, or
-`pnpm run test:integration:coverage` for integration coverage only. Both commands
-write HTML and LCOV reports to `coverage/all`, replacing the previous report.
-For unit coverage only, run `pnpm run test:coverage --project unit`.
-V8 measures application TypeScript/TSX, including untested files, but not
-PostgreSQL SQL functions. Generated reports are ignored by Git. No minimum
-coverage threshold is enforced yet.
-
-### Integration Database
-
-Rebuild the development container after updating its Compose configuration.
-It uses the existing PostgreSQL `db` service for both `oi-polymarket` and
-`oi-polymarket-test`, and sets `TEST_DATABASE_URL` automatically. The dev
-container's `postStartCommand` creates the test database only if it does not
-exist, including with existing data volumes. Only the `dev` and `db` services
-are needed. Both databases persist in `db_data`; existing development data
-is not reset. They share the local development account, so this is database
-separation, not permission isolation.
-
-Outside the dev container, export `TEST_DATABASE_URL` pointing to a dedicated
-PostgreSQL test database, different from the application's `DATABASE_URL`.
-After installing dependencies and generating the Prisma client through the
-normal project setup, run:
-
-```bash
-pnpm run test:integration
-```
-
-The integration global setup automatically applies migrations using only the
-test URL; it never resets or drops a database. Integration tests use the real database and mock only the authenticated-user
-lookup. Event fixtures are rolled back in a transaction; concurrent order tests
-create committed fixtures and delete their own records in teardown. Use an otherwise idle database: pagination assertions
-assume no concurrent event inserts. PostgreSQL sequences can still advance
-after rollback. Missing `TEST_DATABASE_URL` fails explicitly rather than
-silently skipping the suite.
-
-## Order Matching MVP
-
-Apply migrations before generating typed SQL or running the application:
-
-```bash
+```sh
+pnpm install --frozen-lockfile
 pnpm exec prisma migrate deploy
 pnpm run typegen
+pnpm run dev
 ```
 
-The authenticated `submitOrder` server function accepts `eventId` and `choiceId`
-as bigint, `side` (`BUY` or `SELL`), integer `price` (0 to 1000), positive bigint
-`quantity`, and a nonempty `idempotencyKey` of at most 128 characters. The user
-ID comes from the session, not request data. Returned IDs and quantities are
-bigint; use the existing JSON codec if passing results through JSON.
+打开 [本地首页](http://localhost:12968/)。空库不会自动创建示例账户、盘口或赛事。管理员可在首页创建 2 到 16 个结果互斥的选项。市场参与者可以在详情页兑换全套份额并挂出第一笔卖单。
 
-PostgreSQL `submit_order` owns the entire atomic operation. A transaction-level
-advisory lock serializes submissions for each choice. Compatible orders match
-in best-price order, then insertion order (ID), at the resting order's price.
-Matching continues until the incoming quantity is filled or no compatible
-order remains. `OPEN` and `PARTIALLY_FILLED` orders with remaining quantity are
-the queue; no worker is required. Self-trading is allowed.
+## 身份与上线
 
-Keys are unique per user. Retrying identical parameters returns the current
-order, including after the event closes; reusing a key with different parameters
-fails. New orders are rejected after the event deadline. Order status and
-remaining quantity are protected by database checks; trades record each fill
-and `Choice.lastPrice` is only a display cache. Application submissions must use
-the function, not direct order writes. No balances, holdings, settlement,
-cancellation, or public order UI are implemented, so SELL does not prove asset
-ownership. This is an order-matching ledger, not a funded trading system.
+- 未配置 Codeforces 时支持匿名浏览。`/login` 会显示配置提示。真实登录需要配置 `CODEFORCES_OAUTH_CLIENT_ID`、`CODEFORCES_OAUTH_CLIENT_SECRET`，并在 Codeforces 登记实际站点对应的 `/oauth/callback` 地址。授权参数参考 [Codeforces OpenID 配置](https://codeforces.com/.well-known/openid-configuration)。
+- 在生产环境中设置 `APP_ORIGIN` 为站点的 HTTPS 源，末尾不带斜线。反向代理应正确传递原始主机和协议。生产会话使用 Secure、HttpOnly 和 SameSite=Lax。
+- 保留原有首个注册用户获得管理员角色的规则。首次对外提供服务前，先在受控环境中完成管理员注册。GitHub 协作者身份不授予站内权限。
+- 完成迁移后执行 `pnpm run build`，使用 `pnpm start` 启动。应用使用同一数据库内的用户、会话、订单、成交与持仓。独立的 Sites 私有模拟盘采用隔离存储，不连接此数据库。
 
-Order integration tests cover price/time priority, partial and multi-fill
-matching, concurrent submissions, idempotency, deadlines, and authentication.
+## 虚拟金牌与撮合规则
 
-## Building for Production
+每套抵押 1,000 金牌，包含同一市场每个选项各一份。截止前可拆分或整套合并。可用金牌存入 `User.money`，可用份额存入 `Position.quantity`，作为挂单担保的资产已从可用数中扣除。报价为每份 0 到 1,000 整数金牌，单笔数量为 1 至 1,000,000 份。
 
-Create a production build:
+- 通过 `submit_order` 提交限价订单。先冻结买单上限金额或卖单已有份额，再按价格和订单编号撮合，按在先订单价格成交，返还买方价差。同一用户不能自成交。
+- 撤销 `OPEN` 或 `PARTIALLY_FILLED` 订单会释放未成交部分的担保。撤单只允许订单所有者执行。已撤单保留剩余份额作为历史记录，状态为 `CANCELLED`。
+- 到期不再接受新委托，未成交单在手动撤单或结算时退回。管理员选择唯一胜出选项后，系统撤销剩余挂单，每份胜出份额兑付 1,000 金牌，清空所有持仓。同一结算重试不会重复付款。
+- 价格来自最近一笔成交。无成交显示空值，选项价格独立变化。走势图最多返回最近 240 笔成交。订单簿只显示聚合数据。账户身份由服务端会话确定。
+- 使用事务级全局账本锁保证跨选项和跨钱包的一致性。当前实现面向小型社区，读取会汇总全站市场，尚未做大规模并发压测。
 
-```bash
-npm run build
+## 迁移现有数据库
+
+**先备份，并暂停旧版本写入。** 两个新增迁移应按目录顺序执行，先增加枚举值，再更新约束并安装账本函数。旧版订单没有冻结资金或记录可兑付持仓。迁移将旧订单标记为 `backed=false`，取消全部旧版未完成挂单，保留历史成交与展示价格，不从旧记录追补结算权益。新订单才会冻结并转移资产。任何历史权益调整需由项目方另行核对。
+
+## 检查
+
+```sh
+pnpm run test:unit
+pnpm test
+pnpm run typecheck
+pnpm run precommit
+pnpm run build
 ```
 
-## Running Production Build
-
-Run the production server:
-
-```bash
-npm start
-```
+集成测试在专用 PostgreSQL 库运行，自动执行迁移，使用临时用户及订单，并在测试结束后清理。授权测试使用本地生成的测试签名，不会调用 Codeforces。Windows 如使用 pnpm 的命令脚本，请确保 Node 子进程可以执行 pnpm 或使用开发容器。
 
 ## Session Cleanup
 
@@ -195,15 +110,3 @@ the hosting provider's scheduled job to execute the same `DELETE` statement
 with `psql` once per hour. Do not use an in-process Node.js timer as the only
 production scheduler, because it is not reliable across restarts and multiple
 application instances.
-
-## Understanding React Server Components
-
-Learn more about React Server Components with React Router in our [comprehensive guide](https://reactrouter.com/how-to/react-server-components).
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.

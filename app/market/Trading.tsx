@@ -1,0 +1,464 @@
+import { useEffect, useState } from "react";
+
+import { Badge, Coin, Icon } from "./art";
+import {
+  categories,
+  openOrder,
+  pct,
+  number,
+  timeText,
+  type Action,
+  type Book,
+  type Market,
+  type Side,
+} from "./types";
+type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
+type Common = Controls & { book: Book };
+function best(m: Market, i: number, side: Side) {
+  const c = m.choices[i];
+  const prices = c.levels.filter(([s]) => s !== side).map((v) => v[1]);
+  return prices.length
+    ? side === "BUY"
+      ? Math.min(...prices)
+      : Math.max(...prices)
+    : (c.price ?? 500);
+}
+export function OrderPanel({
+  m,
+  book,
+  choice,
+  choose,
+  hint,
+  send,
+  busy,
+  openSet,
+  openSettle,
+}: Common & {
+  m: Market;
+  choice: number;
+  choose: (i: number) => void;
+  hint: { price: number; side: Side } | null;
+  openSet: () => void;
+  openSettle: () => void;
+}) {
+  const [side, setSide] = useState<Side>("BUY"),
+    [price, setPrice] = useState(String(best(m, choice, "BUY"))),
+    [qty, setQty] = useState("1");
+  useEffect(() => {
+    if (hint) {
+      setSide(hint.side);
+      setPrice(String(hint.price));
+    }
+  }, [hint]);
+  useEffect(() => {
+    setPrice(String(best(m, choice, side)));
+  }, [choice]);
+  const buy = side === "BUY",
+    c = m.choices[choice],
+    user = book.viewer,
+    n = Number(qty),
+    cost = Number(price) * n;
+  const insufficient = user && (buy ? cost > user.balance : n > c.held);
+  const closed = book.now >= m.deadline;
+  const max = buy
+    ? Number(price)
+      ? Math.floor((user?.balance ?? 0) / Number(price))
+      : 1000000
+    : c.held;
+  const unpriced =
+    price === "" ||
+    Number(price) < 0 ||
+    Number(price) > 1000 ||
+    !Number.isInteger(+price);
+  return (
+    <section className="panel box trading" id="trade">
+      {!closed ? (
+        <div className="side">
+          {(["BUY", "SELL"] as const).map((s) => (
+            <button
+              aria-pressed={side === s}
+              key={s}
+              onClick={() => {
+                setSide(s);
+                setPrice(String(best(m, choice, s)));
+              }}
+            >
+              {s === "BUY" ? "买入" : "卖出"}
+            </button>
+          ))}
+          <span>限价委托</span>
+        </div>
+      ) : (
+        <h2>{m.winner ? "已结算" : "等待结算"}</h2>
+      )}
+      <div className="outcomes">
+        {m.choices.map((p, i) => (
+          <button
+            key={p.id}
+            className={i === 1 ? "negative" : ""}
+            onClick={() => choose(i)}
+            aria-pressed={choice === i}
+          >
+            {p.title} {pct(p.price)}
+          </button>
+        ))}
+      </div>
+      {closed ? (
+        <div className="stack">
+          {m.winner ? (
+            <p>
+              胜出选项为「{m.choices.find((a) => a.id === m.winner)?.title}」
+            </p>
+          ) : user?.admin ? (
+            <button className="primary" onClick={openSettle}>
+              结算为「{c.title}」
+            </button>
+          ) : (
+            <p>截止后不可下单，请等待管理员公布结果。</p>
+          )}
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (user && !busy && !insufficient && !unpriced)
+              void send({
+                kind: "order",
+                event: m.id,
+                choice: c.id,
+                side,
+                price: Number(price),
+                quantity: n,
+              });
+          }}
+        >
+          <label className="field">
+            限价 <span>金牌 / 份</span>
+            <input
+              type="number"
+              required
+              min="0"
+              max="1000"
+              step="1"
+              inputMode="numeric"
+              aria-label="限价"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            数量 <span>份</span>
+            <input
+              type="number"
+              required
+              step="1"
+              inputMode="numeric"
+              min="1"
+              max="1000000"
+              aria-label="数量"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+            />
+          </label>
+          <div className="increments">
+            {[1, 10, 100].map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() =>
+                  setQty(String(Math.min(1000000, Math.max(0, n) + v)))
+                }
+              >
+                +{v}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setQty(String(Math.min(1000000, max)))}
+            >
+              最大
+            </button>
+          </div>
+          <div className="summary">
+            <div className="row">
+              <span>{buy ? "可用金牌" : "可卖份额"}</span>
+              <strong>
+                {buy ? number(user?.balance ?? 0) : number(c.held)}
+              </strong>
+            </div>
+            <div className="row">
+              <span>{buy ? "最多支付" : "全部成交至少获得"}</span>
+              <b className="inline">
+                <Coin />
+                {number(Math.max(0, cost))}
+              </b>
+            </div>
+            {buy && (
+              <div className="row">
+                <span>若胜出可兑付</span>
+                <b className="green">{number(Math.max(0, n * 1000))}</b>
+              </div>
+            )}
+          </div>
+          {user ? (
+            <button
+              className={"primary placeOrder " + (buy ? "" : "selling")}
+              disabled={busy || !!insufficient || unpriced || n <= 0}
+            >
+              {busy
+                ? "提交中…"
+                : insufficient
+                  ? buy
+                    ? "可用金牌不足"
+                    : "可卖份额不足"
+                  : (buy ? "买入" : "卖出") + "「" + c.title + "」"}
+            </button>
+          ) : (
+            <a
+              href={"/login?redirectTo=/event/" + m.id}
+              className="primary placeOrder"
+            >
+              登录后下单
+            </a>
+          )}
+          {user && (
+            <button type="button" className="split" onClick={openSet}>
+              拆分或合并全套份额
+            </button>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}
+export function Orders({
+  book,
+  current,
+  busy,
+  send,
+}: Common & { current?: Market }) {
+  const [only, set] = useState(true);
+  const rows = book.orders.filter(
+    (o) => (!current || current.id === o.event) && (!only || openOrder(o)),
+  );
+  return (
+    <section className="panel box orders">
+      <div className="row">
+        <h2>我的订单</h2>
+        <button className="blue" onClick={() => set(!only)}>
+          {only ? "查看全部" : "仅看挂单"}
+        </button>
+      </div>
+      {rows.length ? (
+        rows.map((o) => {
+          const m = book.markets.find((v) => v.id === o.event),
+            c = m?.choices.find((v) => v.id === o.choice);
+          return (
+            <div key={o.id} className="order">
+              <div className="grow">
+                {!current && (
+                  <a href={"/event/" + o.event}>
+                    <strong>{m?.title}</strong>
+                  </a>
+                )}
+                <div>
+                  <b className={o.side === "BUY" ? "green" : "red"}>
+                    {o.side === "BUY" ? "买入" : "卖出"} {c?.title}
+                  </b>
+                  　{number(o.price)} 金牌 × {number(o.quantity)} 份
+                </div>
+                <small>
+                  已成交 {number(o.quantity - o.remaining)} 份 ·{" "}
+                  {timeText(o.time).slice(5)}
+                </small>
+              </div>
+              {openOrder(o) ? (
+                <button
+                  className="soft"
+                  disabled={busy}
+                  onClick={() => send({ kind: "cancel", id: o.id })}
+                >
+                  撤单
+                </button>
+              ) : (
+                <span className="muted">
+                  {o.state === "CANCELLED" ? "已撤单" : "已成交"}
+                </span>
+              )}
+            </div>
+          );
+        })
+      ) : (
+        <p className="muted">{only ? "暂无未成交订单" : "暂无订单"}</p>
+      )}
+    </section>
+  );
+}
+export function Portfolio({ book, ...actions }: Common) {
+  const holdings = book.markets
+    .flatMap((m) =>
+      m.choices.map((c, i) => ({
+        m,
+        c,
+        i,
+        reserved: book.orders
+          .filter((o) => o.choice === c.id && o.side === "SELL" && openOrder(o))
+          .reduce((n, o) => n + o.remaining, 0),
+      })),
+    )
+    .filter((v) => v.c.held + v.reserved > 0);
+  const locked = book.orders
+    .filter((o) => o.side === "BUY" && openOrder(o))
+    .reduce((n, o) => n + o.price * o.remaining, 0);
+  const value = holdings.reduce(
+    (n, v) => n + (v.c.held + v.reserved) * (v.c.price ?? 0),
+    0,
+  );
+  return (
+    <div className="portfolio">
+      <h1>我的资产</h1>
+      <div className="panel stats">
+        {[
+          ["可用金牌", book.viewer?.balance ?? 0],
+          ["买单冻结", locked],
+          ["持仓估值", value],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <span>{k}</span>
+            <b>
+              <Coin />
+              {number(Number(v))}
+            </b>
+          </div>
+        ))}
+      </div>
+      <section className="panel box">
+        <h2>我的持仓</h2>
+        {holdings.length ? (
+          holdings.map(({ m, c, i, reserved }) => (
+            <a
+              className="order"
+              href={"/event/" + m.id + "?outcome=" + i}
+              key={c.id}
+            >
+              <Badge category={m.category} index={+m.id} size={36} />
+              <div className="grow">
+                <strong>{m.title}</strong>
+                <div className="muted">
+                  {c.title} · {pct(c.price)} · 可用 {number(c.held)} 份 · 冻结{" "}
+                  {number(reserved)} 份
+                </div>
+              </div>
+              <b>
+                {c.price == null ? "—" : number((c.held + reserved) * c.price)}
+              </b>
+            </a>
+          ))
+        ) : (
+          <p className="muted">
+            暂时没有持仓。
+            <a href="/" className="blue">
+              浏览市场
+            </a>
+          </p>
+        )}
+        {holdings.length > 0 && (
+          <small>
+            估值包含卖单冻结份额，按最新成交价计算。暂无报价的份额不计入估值。
+          </small>
+        )}
+      </section>
+      <Orders {...actions} book={book} />
+    </div>
+  );
+}
+export function CreateForm({ send, busy }: Controls) {
+  const [options, setOptions] = useState(["是", "否"]);
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        void send({
+          kind: "create",
+          title: String(data.get("title")),
+          category: String(data.get("category")),
+          deadline: Date.parse(String(data.get("deadline")) + ":00+08:00"),
+          description: String(data.get("description")),
+          choices: options,
+        });
+      }}
+    >
+      <label>
+        市场标题
+        <input
+          name="title"
+          maxLength={120}
+          placeholder="输入能够明确判定结果的问题"
+          required
+        />
+      </label>
+      <div className="pair">
+        <label>
+          赛事
+          <select name="category">
+            {categories.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          截止时间（北京时间）
+          <input type="datetime-local" name="deadline" required />
+        </label>
+      </div>
+      <label>
+        结算规则
+        <textarea
+          maxLength={2000}
+          name="description"
+          placeholder="说明数据来源和胜出条件"
+          required
+        />
+      </label>
+      <div className="row">
+        <b>选项</b>
+        <button
+          type="button"
+          className="blue"
+          disabled={options.length >= 16}
+          onClick={() => setOptions([...options, ""])}
+        >
+          添加选项
+        </button>
+      </div>
+      {options.map((v, i) => (
+        <div className="row" key={i}>
+          <input
+            aria-label={"选项 " + (i + 1)}
+            maxLength={60}
+            value={v}
+            required
+            onChange={(e) =>
+              setOptions(options.map((x, j) => (i === j ? e.target.value : x)))
+            }
+          />
+          {options.length > 2 && (
+            <button
+              aria-label="移除选项"
+              type="button"
+              className="icon"
+              onClick={() => setOptions(options.filter((_, j) => j !== i))}
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
+      ))}
+      <button className="primary" disabled={busy}>
+        {busy ? "创建中…" : "确认创建"}
+      </button>
+    </form>
+  );
+}

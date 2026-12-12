@@ -6,17 +6,21 @@ import prisma from "~/db";
 import { getUser } from "~/utils/getUser";
 
 const dataZ = z.object({
-  title: z.string().nonempty(),
-  description: z.string().nonempty(),
-  lockAt: z.iso.datetime({ offset: true }).transform((x) => new Date(x)),
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(2000),
+  lockAt: z.iso
+    .datetime({ offset: true })
+    .transform((x) => new Date(x))
+    .refine((x) => x.getTime() > Date.now()),
   choices: z
     .array(
       z.object({
-        title: z.string().nonempty(),
+        title: z.string().trim().min(1).max(60),
       }),
     )
     .min(2)
-    .max(16, "最多只能有 16 个选项"),
+    .max(16, "最多只能有 16 个选项")
+    .refine((rows) => new Set(rows.map((r) => r.title)).size === rows.length),
 });
 
 export default async function createEvent(unsafeData: unknown) {

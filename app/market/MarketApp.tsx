@@ -1,0 +1,984 @@
+import { useEffect, useState, useRef } from "react";
+
+import { Icon, Badge, Coin, Brand, Trend } from "./art";
+import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
+import {
+  type Action,
+  type Book,
+  type Choice,
+  type Execute,
+  type Market,
+  type Side,
+  categories,
+  number,
+  compact,
+  pct,
+  timeText,
+} from "./types";
+const status = (m: Market, t: number) =>
+  m.winner ? "已结算" : m.deadline <= t ? "待结算" : "进行中";
+const shortTitle = (m: Market) =>
+  m.sample
+    ? ((
+        {
+          "8": "ICPC 亚洲区域赛会有队伍 AK 吗？",
+          "11": "冬季集训首场均分超 150 吗？",
+          "4": "ABC G 题通过人数超 500 吗？",
+          "7": "模拟赛哪类题最多？",
+        } as Record<string, string>
+      )[m.id] ?? m.title)
+    : m.title;
+const link = (m: Market, i = 0) =>
+  "/event/" + m.id + (i ? "?outcome=" + i : "");
+function Star({ active, change }: { active: boolean; change: () => void }) {
+  return (
+    <button
+      aria-pressed={active}
+      onClick={change}
+      className={"icon star " + (active ? "saved" : "")}
+      aria-label={active ? "移出收藏" : "收藏市场"}
+      title={active ? "移出收藏" : "收藏市场"}
+    >
+      <Icon name="bookmark" size={17} solid={active} />
+    </button>
+  );
+}
+function DateLine({ m, now }: { m: Market; now: number }) {
+  const d = timeText(m.deadline);
+  return (
+    <span className="inline" title={d + " 北京时间"}>
+      <Icon name="clock" size={14} />
+      {status(m, now) === "进行中"
+        ? Number(d.slice(5, 7)) + "月" + Number(d.slice(8, 10)) + "日截止"
+        : status(m, now)}
+    </span>
+  );
+}
+function Card({
+  m,
+  now,
+  marked,
+  toggle,
+}: {
+  m: Market;
+  now: number;
+  marked: boolean;
+  toggle: () => void;
+}) {
+  const first = m.choices[0],
+    p = first.price ?? 0;
+  return (
+    <article className="card">
+      <a className="cardlead" href={link(m)}>
+        <Badge index={+m.id} category={m.category} />
+        <strong>{m.title}</strong>
+        {m.choices.length === 2 && (
+          <div className="meter">
+            <svg viewBox="0 0 64 37">
+              <path
+                d="M4 33a28 28 0 0 1 56 0"
+                fill="none"
+                stroke="#e8edf3"
+                strokeWidth="6"
+                strokeLinecap="round"
+              />
+              <path
+                d="M4 33a28 28 0 0 1 56 0"
+                fill="none"
+                stroke={p >= 500 ? "#13ae74" : "#f16b75"}
+                strokeWidth="6"
+                strokeLinecap="round"
+                pathLength="1000"
+                strokeDasharray={p + " 1000"}
+              />
+            </svg>
+            <b>{pct(first.price)}</b>
+            <small>{first.title}</small>
+          </div>
+        )}
+      </a>
+      <div className={"pickrow " + (m.choices.length > 2 ? "multi" : "")}>
+        {m.choices.slice(0, 2).map((c, i) => (
+          <a
+            key={c.id}
+            href={link(m, i)}
+            className={
+              (i ? "no" : "yes") +
+              (m.winner && m.winner !== c.id ? " lost" : "")
+            }
+          >
+            <span>{c.title}</span>
+            {(m.choices.length > 2 || c.price != null) && <b>{pct(c.price)}</b>}
+          </a>
+        ))}
+      </div>
+      <footer>
+        <span className="inline">
+          <Icon name="chart" size={14} />
+          {compact(m.volume)} 成交额
+        </span>
+        <DateLine m={m} now={now} />
+        {m.choices.length > 2 && (
+          <a className="blue" href={link(m)}>
+            +{m.choices.length - 2}
+          </a>
+        )}
+        <Star active={marked} change={toggle} />
+      </footer>
+    </article>
+  );
+}
+function History({ c, now }: { c: Choice; now: number }) {
+  const [range, set] = useState(7);
+  const points = range
+    ? c.history.filter(([t]) => t >= now - range * 86400000 - 10000)
+    : c.history;
+  const delta =
+    c.price != null && points.length > 1 ? c.price - points[0][1] : 0;
+  return (
+    <>
+      <div className="chartTop">
+        <div className="quote">
+          <b>{pct(c.price)}</b>
+          <span
+            title="所选区间变化（百分点）"
+            className={delta >= 0 ? "green" : "red"}
+          >
+            {delta === 0
+              ? ""
+              : (delta > 0 ? "▲ " : "▼ ") +
+                Number((Math.abs(delta) / 10).toFixed(1)) +
+                " 个百分点"}
+          </span>
+        </div>
+        <div className="ranges" aria-label="时间范围">
+          {(
+            [
+              ["1天", 1],
+              ["1周", 7],
+              ["1月", 30],
+              ["全部", 0],
+            ] as const
+          ).map(([label, d]) => (
+            <button
+              key={label}
+              aria-pressed={d === range}
+              onClick={() => set(d)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="graph">
+        <Trend points={points} />
+        {points.length >= 2 && (
+          <div className="xAxis">
+            {[0, 1, 2, 3, 4, 5].map((i) => {
+              const t =
+                points[0][0] + ((points.at(-1)![0] - points[0][0]) * i) / 5;
+              return (
+                <span key={i}>
+                  {timeText(t).slice(
+                    ...(range === 1 ? ([11, 16] as const) : ([5, 10] as const)),
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+function Featured({
+  m,
+  now,
+  rank,
+}: {
+  m: Market;
+  now: number;
+  rank: Market[];
+}) {
+  const [i, set] = useState(0);
+  const c = m.choices[i] ?? m.choices[0];
+  return (
+    <div className="featured">
+      <section className="focus panel">
+        <div className="eventrow">
+          <Badge category={m.category} index={+m.id} size={52} />
+          <div className="grow">
+            <h2>
+              <a href={link(m)}>{m.title}</a>
+            </h2>
+            <div className="meta">
+              <span>{m.category}</span>
+              <span>{compact(m.volume)} 金牌成交额</span>
+              <DateLine m={m} now={now} />
+            </div>
+          </div>
+        </div>
+        <History c={c} now={now} />
+        <div className="legend">
+          {m.choices.slice(0, 3).map((v, j) => (
+            <button key={v.id} aria-pressed={i === j} onClick={() => set(j)}>
+              <i />
+              {v.title} <b>{pct(v.price)}</b>
+            </button>
+          ))}
+          <a className="viewbtn" href={link(m, i)}>
+            查看盘口
+          </a>
+        </div>
+      </section>
+      <section className="hot panel">
+        <h2>
+          <Icon name="fire" size={21} />
+          热门市场
+        </h2>
+        <div className="ranklist">
+          {rank.map((v, i) => (
+            <a className="rank" key={v.id} href={link(v)}>
+              <span className="place">{i + 1}</span>
+              <Badge category={v.category} index={+v.id} size={33} />
+              <div className="grow">
+                <strong title={v.title}>{shortTitle(v)}</strong>
+                <small>{compact(v.volume)} 金牌成交额</small>
+              </div>
+              <Trend points={v.choices[0].history.slice(-45)} mini />
+              <b>{pct(v.choices[0].price)}</b>
+            </a>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+function Sheet({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="dialogbox">
+        <div className="row">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="关闭" onClick={close}>
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export function MarketApp({
+  initial,
+  eventId,
+  execute,
+}: {
+  initial: Book;
+  eventId?: string;
+  execute: Execute;
+}) {
+  const [book, setBook] = useState(initial),
+    [query, setQuery] = useState(""),
+    [category, setCategory] = useState("热门"),
+    [filter, setFilter] = useState("全部"),
+    [sort, setSort] = useState("默认排序");
+  const [mode, setMode] = useState(eventId ? "detail" : "home"),
+    [modal, setModal] = useState(""),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState(""),
+    [error, setError] = useState(""),
+    [marks, setMarks] = useState<string[]>([]),
+    [choice, setChoice] = useState(0),
+    [limit, setLimit] = useState(12);
+  const [priceHint, setHint] = useState<{ side: Side; price: number } | null>(
+    null,
+  );
+  const input = useRef<HTMLInputElement>(null),
+    lock = useRef(false),
+    version = useRef(0);
+  const { viewer, markets, now } = book;
+  const m = markets.find((v) => v.id === eventId);
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    if (m) {
+      const n = Number(p.get("outcome"));
+      if (Number.isInteger(n) && m.choices[n]) setChoice(n);
+    }
+    if (p.has("portfolio")) setMode("portfolio");
+    if (p.has("create") && viewer?.admin) setModal("create");
+    if (p.has("q")) setQuery(p.get("q") ?? "");
+    if (p.has("category")) setCategory(p.get("category") ?? "热门");
+    try {
+      const a = JSON.parse(localStorage.getItem("oim:bookmarks") ?? "[]");
+      if (Array.isArray(a)) setMarks(a);
+    } catch {}
+    function hotkey(e: KeyboardEvent) {
+      if (
+        e.key === "/" &&
+        !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", hotkey);
+    async function refresh() {
+      if (document.hidden || lock.current) return;
+      const v = version.current;
+      try {
+        const r = await execute();
+        if (r.book && version.current === v && !lock.current) {
+          setBook(r.book);
+          setNotice((s) => (s.startsWith("连接中断") ? "" : s));
+        }
+      } catch {
+        setNotice("连接中断，正在尝试刷新行情");
+      }
+    }
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      clearInterval(timer);
+      window.removeEventListener("keydown", hotkey);
+    };
+  }, []);
+  useEffect(() => {
+    if (notice && !notice.startsWith("连接中断")) {
+      const id = setTimeout(() => setNotice(""), 3600);
+      return () => clearTimeout(id);
+    }
+  }, [notice]);
+  function toggle(id: string) {
+    const a = marks.includes(id)
+      ? marks.filter((x) => x !== id)
+      : [...marks, id];
+    setMarks(a);
+    try {
+      localStorage.setItem("oim:bookmarks", JSON.stringify(a));
+    } catch {}
+  }
+  function home(cat = "热门") {
+    if (eventId) {
+      location.assign("/?category=" + encodeURIComponent(cat));
+      return;
+    }
+    setMode("home");
+    setCategory(cat);
+    setQuery("");
+    setFilter("全部");
+    setSort("默认排序");
+    setLimit(12);
+    setError("");
+    history.replaceState(null, "", "/");
+  }
+  function portfolio() {
+    if (!viewer) {
+      location.assign("/login");
+      return;
+    }
+    if (eventId) {
+      location.assign("/?portfolio=1");
+      return;
+    }
+    setMode("portfolio");
+    setQuery("");
+    setError("");
+    history.replaceState(null, "", "/?portfolio=1");
+  }
+  const retry = useRef<{ cmd: string; key: string } | null>(null);
+  async function send(action: Action) {
+    if (lock.current) return false;
+    lock.current = true;
+    version.current++;
+    setBusy(true);
+    setError("");
+    const cmd = JSON.stringify(action);
+    try {
+      const key =
+        retry.current?.cmd === cmd ? retry.current.key : crypto.randomUUID();
+      retry.current = { cmd, key };
+      const res = await execute({ ...action, key });
+      if (res.error || !res.book) {
+        setError(res.error || "操作失败");
+        return false;
+      }
+      retry.current = null;
+      setBook(res.book);
+      setNotice(res.message || "操作已完成");
+      setModal("");
+      if (res.created) location.assign("/event/" + res.created);
+      return true;
+    } catch {
+      setError("连接失败，请核对订单后重试。相同请求不会重复扣款。");
+      return false;
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const choose = (i: number) => {
+    setChoice(i);
+    setError("");
+    setHint(null);
+  };
+  const actions = { send, busy };
+  const active = markets.filter((v) => status(v, now) === "进行中");
+  const ranked = active.slice().sort((a, b) => b.volume - a.volume);
+  const showFeature =
+    ranked.length >= 4 &&
+    category === "热门" &&
+    !query &&
+    filter === "全部" &&
+    sort === "默认排序";
+  const rows = markets.filter(
+    (v) =>
+      (category === "热门" ||
+        (category === "收藏" && marks.includes(v.id)) ||
+        category === v.category) &&
+      (!query ||
+        (
+          v.title +
+          " " +
+          v.category +
+          " " +
+          v.choices.map((c) => c.title).join(" ")
+        )
+          .toLowerCase()
+          .includes(query.toLowerCase().trim())) &&
+      (filter === "全部" || status(v, now) === filter),
+  );
+  if (sort === "成交额最高") rows.sort((a, b) => b.volume - a.volume);
+  if (sort === "即将截止")
+    rows.sort(
+      (a, b) =>
+        (a.deadline <= now ? Infinity : a.deadline) -
+        (b.deadline <= now ? Infinity : b.deadline),
+    );
+  if (sort === "最新发布") rows.sort((a, b) => +b.id - +a.id);
+  const selected = m?.choices[choice] ?? m?.choices[0];
+  function dialog(s: string) {
+    setError("");
+    setModal(s);
+  }
+  return (
+    <div className="oi">
+      <header>
+        <div className="wrap top">
+          <div className="brandEnd">
+            <Brand />
+            {book.preview && (
+              <button className="trial" onClick={() => dialog("rules")}>
+                模拟盘
+              </button>
+            )}
+          </div>
+          <div className="search">
+            <Icon name="search" size={20} />
+            <input
+              ref={input}
+              placeholder="搜索赛事或关键词"
+              aria-label="搜索市场"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (!eventId) {
+                  setMode("home");
+                  setCategory("热门");
+                  setFilter("全部");
+                }
+                setLimit(12);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && eventId)
+                  location.assign("/?q=" + encodeURIComponent(query));
+                if (e.key === "Escape") setQuery("");
+              }}
+            />
+            {query ? (
+              <button
+                aria-label="清空搜索"
+                className="icon"
+                onClick={() => setQuery("")}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            ) : (
+              <kbd>/</kbd>
+            )}
+            {eventId && query && (
+              <div className="suggestions">
+                {markets
+                  .filter((v) =>
+                    v.title.toLowerCase().includes(query.toLowerCase()),
+                  )
+                  .slice(0, 5)
+                  .map((v) => (
+                    <a key={v.id} href={link(v)}>
+                      {v.title}
+                    </a>
+                  ))}
+                <a className="blue" href={"/?q=" + encodeURIComponent(query)}>
+                  查看搜索结果
+                </a>
+              </div>
+            )}
+          </div>
+          <div className="account">
+            {viewer ? (
+              <>
+                <button className="funds" onClick={portfolio}>
+                  <span>可用金牌</span>
+                  <b>
+                    <Coin />
+                    {number(viewer.balance)}
+                  </b>
+                </button>
+                <button
+                  className={
+                    "walletBtn " + (mode === "portfolio" ? "selected" : "")
+                  }
+                  onClick={portfolio}
+                >
+                  <Icon name="portfolio" />
+                  我的资产
+                </button>
+                <button
+                  aria-label="账户菜单"
+                  className="avatar"
+                  title={viewer.name}
+                  onClick={() => dialog("account")}
+                >
+                  {viewer.name[0]?.toUpperCase()}
+                </button>
+              </>
+            ) : (
+              <a
+                className="primary"
+                href={
+                  "/login?redirectTo=" +
+                  encodeURIComponent(eventId ? "/event/" + eventId : "/")
+                }
+              >
+                登录
+              </a>
+            )}
+          </div>
+        </div>
+        <nav className="wrap nav">
+          {["热门", ...categories, "收藏"].map((x) => (
+            <button
+              key={x}
+              onClick={() => home(x)}
+              aria-pressed={mode === "home" && category === x}
+            >
+              {x === "热门" && <Icon name="up" />}
+              {x === "收藏" && <Icon name="bookmark" size={16} />}
+              {x}
+            </button>
+          ))}
+          <button onClick={() => dialog("rules")} className="help">
+            <Icon name="book" size={16} />
+            玩法说明
+          </button>
+        </nav>
+      </header>
+      <main className="wrap">
+        {mode === "home" ? (
+          <>
+            {showFeature && (
+              <Featured m={ranked[0]} now={now} rank={ranked.slice(1, 6)} />
+            )}
+            <div className="toolbar">
+              <div className="filters">
+                {["全部", "进行中", "待结算", "已结算"].map((f) => (
+                  <button
+                    key={f}
+                    aria-pressed={filter === f}
+                    onClick={() => {
+                      setFilter(f);
+                      setLimit(12);
+                    }}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+              <div className="tools">
+                <label className="select">
+                  <Icon name="sort" size={16} />
+                  <select
+                    aria-label="排序方式"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                  >
+                    {["默认排序", "成交额最高", "即将截止", "最新发布"].map(
+                      (o) => (
+                        <option key={o}>{o}</option>
+                      ),
+                    )}
+                  </select>
+                  <Icon name="down" size={14} />
+                </label>
+                {viewer?.admin && (
+                  <button className="primary" onClick={() => dialog("create")}>
+                    <Icon name="plus" size={18} />
+                    创建市场
+                  </button>
+                )}
+              </div>
+            </div>
+            {query && (
+              <h2 className="searchtext">
+                “{query}” 的搜索结果 · {rows.length}
+              </h2>
+            )}
+            <section className="cards">
+              {rows.slice(0, limit).map((v) => (
+                <Card
+                  m={v}
+                  key={v.id}
+                  now={now}
+                  marked={marks.includes(v.id)}
+                  toggle={() => toggle(v.id)}
+                />
+              ))}
+            </section>
+            {!rows.length && (
+              <div className="empty panel">
+                <Icon name="search" size={30} />
+                <h2>
+                  {category === "收藏"
+                    ? "还没有收藏的市场"
+                    : "没有符合条件的市场"}
+                </h2>
+                <button onClick={() => home()} className="soft">
+                  浏览全部市场
+                </button>
+              </div>
+            )}
+            {rows.length > limit && (
+              <button
+                className="soft more"
+                onClick={() => setLimit((n) => n + 12)}
+              >
+                加载更多
+              </button>
+            )}
+          </>
+        ) : mode === "portfolio" ? (
+          <Portfolio {...actions} book={book} />
+        ) : m && selected ? (
+          <>
+            <div className="crumb">
+              <button onClick={() => home()}>
+                <Icon name="back" size={16} />
+                全部市场
+              </button>
+              <span>/</span>
+              {m.category}
+            </div>
+            <div className="detail">
+              <div className="left">
+                <section className="panel focus">
+                  <div className="eventrow">
+                    <Badge index={+m.id} size={56} category={m.category} />
+                    <div className="grow">
+                      <h1>{m.title}</h1>
+                      <div className="meta">
+                        <span>{compact(m.volume)} 金牌成交额</span>
+                        <DateLine m={m} now={now} />
+                      </div>
+                    </div>
+                    <Star
+                      active={marks.includes(m.id)}
+                      change={() => toggle(m.id)}
+                    />
+                  </div>
+                  <History c={selected} now={now} />
+                  <div className="legend">
+                    {m.choices.map((c, i) => (
+                      <button
+                        key={c.id}
+                        aria-pressed={i === choice}
+                        onClick={() => choose(i)}
+                      >
+                        <i />
+                        {c.title} <b>{pct(c.price)}</b>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section className="panel box">
+                  <div className="row">
+                    <h2>订单簿</h2>
+                    <span className="muted">{selected.title} · 每份金牌数</span>
+                  </div>
+                  <div className="depth">
+                    {(["BUY", "SELL"] as Side[]).map((side) => {
+                      const levels = selected.levels
+                        .filter(([s]) => s === side)
+                        .sort((a, b) =>
+                          side === "BUY" ? b[1] - a[1] : a[1] - b[1],
+                        )
+                        .slice(0, 8);
+                      const max = Math.max(1, ...levels.map((v) => v[2]));
+                      return (
+                        <div key={side}>
+                          <div className="row">
+                            <strong
+                              className={side === "BUY" ? "green" : "red"}
+                            >
+                              {side === "BUY" ? "买价" : "卖价"}
+                            </strong>
+                            <span>份数</span>
+                          </div>
+                          {levels.map(([, price, q]) => (
+                            <button
+                              key={price}
+                              className={
+                                "level " + (side === "BUY" ? "green" : "red")
+                              }
+                              onClick={() => {
+                                setHint({
+                                  price,
+                                  side: side === "BUY" ? "SELL" : "BUY",
+                                });
+                                document
+                                  .getElementById("trade")
+                                  ?.scrollIntoView({ block: "nearest" });
+                              }}
+                              disabled={m.deadline <= now}
+                            >
+                              <i style={{ width: (q / max) * 100 + "%" }} />
+                              {price}
+                              <span>{number(q)}</span>
+                            </button>
+                          ))}
+                          {!levels.length && <p className="muted">暂无挂单</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="panel box">
+                  <h2>结算规则</h2>
+                  <p className="desc">{m.description}</p>
+                  <p className="muted">
+                    截止于 {timeText(m.deadline)}（北京时间）
+                  </p>
+                  <p>
+                    胜出选项每份兑付 1,000
+                    金牌，其他份额归零。未成交的委托将在结算时自动撤销。
+                  </p>
+                </section>
+              </div>
+              <aside>
+                <OrderPanel
+                  {...actions}
+                  key={m.id}
+                  choice={choice}
+                  choose={choose}
+                  hint={priceHint}
+                  m={m}
+                  book={book}
+                  openSet={() => dialog("set")}
+                  openSettle={() => dialog("settle")}
+                />
+                {viewer && <Orders {...actions} book={book} current={m} />}
+              </aside>
+            </div>
+          </>
+        ) : (
+          <div className="empty">
+            未找到该市场。<a href="/">返回首页</a>
+          </div>
+        )}
+      </main>
+      <div className="wrap sitefoot">
+        <span>
+          {book.preview ? "私有试用 · 示例行情与模拟挂单 · " : ""}
+          仅使用虚拟金牌，不可充值或提现
+        </span>
+        <button onClick={() => dialog("rules")}>
+          <Icon name="info" size={15} />
+          玩法说明
+        </button>
+      </div>
+      {notice && !error && (
+        <div role="status" className="toast">
+          <Icon name="check" />
+          {notice}
+        </div>
+      )}
+      {error && !modal && (
+        <button role="alert" className="toast bad" onClick={() => setError("")}>
+          {error}
+          <Icon name="close" />
+        </button>
+      )}
+      {modal && (
+        <Sheet
+          title={
+            (
+              {
+                create: "创建市场",
+                account: "我的账户",
+                set: "管理全套份额",
+                settle: "确认结算",
+                rules: "玩法说明",
+              } as Record<string, string>
+            )[modal]
+          }
+          close={() => dialog("")}
+        >
+          {modal === "create" && viewer?.admin && <CreateForm {...actions} />}
+          {modal === "account" && viewer && (
+            <div className="stack">
+              <strong>
+                {viewer.name} · {viewer.admin ? "管理员" : "用户"}
+              </strong>
+              <p>{number(viewer.balance)} 可用金牌</p>
+              <button
+                className="primary"
+                onClick={() => {
+                  dialog("");
+                  portfolio();
+                }}
+              >
+                查看我的资产
+              </button>
+              <button
+                className="soft"
+                onClick={() => {
+                  dialog("");
+                  home("收藏");
+                }}
+              >
+                我的收藏
+              </button>
+              {!book.preview && (
+                <form action="/logout" method="post">
+                  <button className="soft">退出登录</button>
+                </form>
+              )}
+            </div>
+          )}
+          {modal === "rules" && (
+            <div className="stack rules">
+              <h3>价格与概率</h3>
+              <p>
+                每份价格为 0 至 1,000 金牌。最新成交价为 680 时显示
+                68%。暂无交易的选项显示为「—」。各选项独立撮合，报价之和可能不等于
+                100%。
+              </p>
+              <h3>买入和卖出</h3>
+              <p>
+                以限价下单，优先匹配更有利的价格，同价时按时间排序。未成交部分保留在订单簿，可在「我的资产」撤销。卖出前需要持有该选项。
+              </p>
+              <h3>如何提供第一笔报价？</h3>
+              <p>
+                在市场中使用 1,000
+                金牌拆分一套份额，每个选项各获得一份，然后单独卖出。截止前可以将完整的一套合并回
+                1,000 金牌。
+              </p>
+              <h3>结算</h3>
+              <p>
+                截止后由管理员确认结果。每份胜出选项兑换 1,000
+                金牌，其他份额归零。金牌仅供模拟使用，无现金价值。
+              </p>
+              {book.preview && (
+                <p>
+                  当前为个人试用空间，示例赛事、历史行情和对手挂单均为模拟数据。新建市场默认没有对手挂单。
+                </p>
+              )}
+            </div>
+          )}
+          {m && modal === "set" && (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = new FormData(e.currentTarget);
+                void send({
+                  kind: "set",
+                  event: m.id,
+                  quantity:
+                    Number(form.get("quantity")) *
+                    Number(form.get("direction")),
+                });
+              }}
+            >
+              <p>
+                每套包含全部 {m.choices.length} 个选项各一份。拆分需要 1,000
+                金牌，合并一套返还 1,000 金牌。
+              </p>
+              <select name="direction" aria-label="管理方式">
+                <option value="1">拆分金牌，获取份额</option>
+                <option value="-1">合并份额，取回金牌</option>
+              </select>
+              <label>
+                套数
+                <input
+                  type="number"
+                  name="quantity"
+                  required
+                  defaultValue={1}
+                  min="1"
+                  max="1000000"
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                确认兑换
+              </button>
+            </form>
+          )}
+          {m && modal === "settle" && selected && (
+            <div className="stack">
+              <p>
+                确认「{selected.title}
+                」为胜出选项？未成交挂单将退还，所有持仓将兑付或归零。此操作不可撤销。
+              </p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  send({ kind: "settle", event: m.id, choice: selected.id })
+                }
+              >
+                确认结算「{selected.title}」
+              </button>
+            </div>
+          )}
+          {error && (
+            <p className="red" role="alert">
+              {error}
+            </p>
+          )}
+        </Sheet>
+      )}
+    </div>
+  );
+}

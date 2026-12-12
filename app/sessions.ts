@@ -19,14 +19,17 @@ type SessionData = {
   };
 };
 
+const signingKey = process.env.SESSION_SECRET;
+if (!signingKey || signingKey === "some-secret")
+  throw new Error("Set SESSION_SECRET to a random value");
 const sessionStorage = createSessionStorage<SessionData>({
   cookie: {
     maxAge: 60 * 60 * 24 * 30, // 30 days
-    secrets: [
-      process.env.SESSION_SECRET ??
-        (console.warn("SESSION_SECRET is not configured"), ""),
-    ],
-    secure: true,
+    secrets: [signingKey],
+    sameSite: "lax",
+    secure:
+      process.env.NODE_ENV === "production" ||
+      process.env.APP_ORIGIN?.startsWith("https:") === true,
     httpOnly: true,
   },
   createData: async (data, expires) => {
