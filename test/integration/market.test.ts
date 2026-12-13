@@ -50,10 +50,12 @@ afterAll(async () => {
   await db.order.deleteMany({ where });
   await db.event.updateMany({
     where: { createById: { in: ids } },
-    data: { winnerId: null, settledAt: null },
+    data: { winnerId: null, valueResult: null, settledAt: null },
   });
-  await db.choice.deleteMany({ where });
-  await db.event.deleteMany({ where: { createById: { in: ids } } });
+  await db.$transaction([
+    db.choice.deleteMany({ where }),
+    db.event.deleteMany({ where: { createById: { in: ids } } }),
+  ]);
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();
 });
@@ -254,6 +256,129 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
   await send({ kind: "cancelAll" });
   auth.actor = undefined;
 });
+test("bounded outcomes settle complementary legs with refunds, auth and idempotency", async () => {
+  const admin = await make("ADMIN"),
+    trader = await make("USER");
+  auth.actor = admin;
+  const spec = {
+    kind: "create",
+    structure: "numeric",
+    bounds: { min: 0, max: 600, unit: "分" },
+    key: randomUUID(),
+    category: "NOI",
+    title: "金牌线",
+    description: "官方线",
+    choices: ["看高", "看低"],
+    deadline: Date.now() + 60000,
+  };
+  expect(
+    (await marketAction({ ...spec, bounds: { min: 10, max: 10, unit: "分" } }))
+      .error,
+  ).toBeTruthy();
+  const { book, created: event } = await marketAction(spec);
+  const m = book!.markets.find((v) => v.id === event)!;
+  expect(m.numeric).toEqual({ min: 0, max: 600, result: null, unit: "分" });
+  expect(m.choices.map((c) => c.title)).toEqual(["看高", "看低"]);
+  const choice = m.choices[0].id;
+  const doIt = (fields: object) =>
+    marketAction({ event, key: randomUUID(), ...fields });
+  await doIt({ kind: "set", quantity: 3 });
+  await doIt({ kind: "order", choice, side: "SELL", quantity: 3, price: 600 });
+  auth.actor = trader;
+  await doIt({ kind: "order", choice, side: "BUY", quantity: 2, price: 600 });
+  await doIt({ kind: "order", choice, side: "BUY", quantity: 3, price: 400 });
+  const resolve = (value: number) => doIt({ kind: "resolveValue", value });
+  expect((await resolve(480)).error).toBeTruthy();
+  auth.actor = admin;
+  expect((await resolve(480)).error).toBeTruthy();
+  await db.event.update({
+    where: { id: BigInt(event!) },
+    data: { lockAt: new Date(0) },
+  });
+  expect((await resolve(601)).error).toBeTruthy();
+  expect((await doIt({ kind: "settle", choice })).error).toBeTruthy();
+  const result = await resolve(480);
+  expect(result.error).toBeUndefined();
+  expect(result.book!.viewer!.balance).toBe(19999600);
+  expect(
+    result
+      .book!.markets.find((v) => v.id === event)!
+      .choices.map((c) => c.price),
+  ).toEqual([800, 200]);
+  expect((await resolve(480)).book!.viewer!.balance).toBe(19999600);
+  expect((await resolve(479)).error).toBeTruthy();
+  auth.actor = trader;
+  const player = (await marketAction()).book!;
+  expect(player.viewer!.balance).toBe(20000400);
+  expect((await history())[0].state).toBe("CANCELLED");
+  expect((await board()).find((x) => x.me)?.profit).toBe(400);
+  expect(
+    player.markets.find((v) => v.id === event)!.choices.map((c) => c.held),
+  ).toEqual([0, 0]);
+  auth.actor = undefined;
+});
+
+test("an independent group creates separate binary books and allows multiple YES resolutions", async () => {
+  auth.actor = await make("ADMIN");
+  const spec = {
+    kind: "create",
+    structure: "independent",
+    key: randomUUID(),
+    title: "获奖选手",
+    choices: ["甲", "乙", "丙"],
+    description: "公布名单",
+    category: "NOI",
+    deadline: Date.now() + 60000,
+  };
+  const { created, book } = await marketAction(spec);
+  const id = book!.markets.find((v) => v.id === created)!.family!.id;
+  const second = await marketAction(spec);
+  const group = second.book!.markets.filter((v) => v.family?.id === id);
+  expect(group).toHaveLength(3);
+  expect(second.created).toBe(created);
+  for (const m of group) {
+    expect(m.choices.map((c) => c.title)).toEqual(["是", "否"]);
+    await marketAction({
+      kind: "set",
+      key: randomUUID(),
+      event: m.id,
+      quantity: 1,
+    });
+  }
+  const firstId = BigInt(group[0].id);
+  for (const data of [
+    { lockAt: new Date(0) },
+    { examAt: new Date(0) },
+    { subject: group[1].family!.option },
+  ]) {
+    await expect(
+      db.event.update({ where: { id: firstId }, data }),
+    ).rejects.toThrow(/Conflicting series|unique constraint/i);
+  }
+  await expect(
+    db.choice.create({ data: { eventId: firstId, title: "extra" } }),
+  ).rejects.toThrow(/Expected YES and NO/);
+  await db.event.updateMany({
+    where: { seriesId: id },
+    data: { lockAt: new Date(0) },
+  });
+  expect(
+    (
+      await marketAction({
+        kind: "settle",
+        event: group[0].id,
+        choice: group[1].choices[0].id,
+      })
+    ).error,
+  ).toBeTruthy();
+  for (const [i, m] of group.entries()) {
+    const choice = m.choices[i === 2 ? 1 : 0].id;
+    const r = await marketAction({ kind: "settle", event: m.id, choice });
+    expect(r.book!.markets.find((x) => x.id === m.id)!.winner).toBe(choice);
+    expect(r.book!.viewer!.balance).toBe(20000000 - (2 - i) * 1000);
+  }
+  auth.actor = undefined;
+});
 
 async function newMarket() {
   const seller = await make("ADMIN"),
@@ -420,5 +545,89 @@ test("holding the submit gate in one market does not block an unrelated market",
     });
   });
   expect(await db.order.count({ where: { userId: right.trader.id } })).toBe(1);
+  auth.actor = undefined;
+});
+
+test("numeric roles are validated at commit and pay the correct direction with reversed IDs", async () => {
+  const admin = await make("ADMIN"),
+    buyer = await make("USER");
+  const data = {
+    title: "numeric",
+    description: "test",
+    createById: admin.id,
+    valueMin: -100,
+    valueMax: 100,
+    valueUnit: "分",
+    lockAt: new Date(Date.now() + 60000),
+  };
+  await expect(
+    db.$transaction(async (tx) => {
+      await tx.event.create({
+        data: {
+          ...data,
+          choices: { create: [{ title: "看高", role: "HIGH" }] },
+        },
+      });
+      await tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
+    }),
+  ).rejects.toThrow(/Expected HIGH and LOW/);
+  const event = await db.event.create({
+    data: {
+      ...data,
+      choices: {
+        create: [
+          { title: "看低", role: "LOW" },
+          { title: "看高", role: "HIGH" },
+        ],
+      },
+    },
+    include: { choices: { orderBy: { id: "asc" } } },
+  });
+  const high = event.choices[1];
+  expect(high.role).toBe("HIGH");
+  await expect(
+    db.choice.update({ where: { id: high.id }, data: { role: "NORMAL" } }),
+  ).rejects.toThrow(/immutable|Expected HIGH and LOW/);
+  auth.actor = admin;
+  const action = {
+    event: String(event.id),
+    choice: String(high.id),
+    price: 300,
+    quantity: 1,
+  };
+  const book = (
+    await marketAction({ kind: "set", ...action, key: randomUUID() })
+  ).book!;
+  expect(book.markets.find((m) => m.id === action.event)!.choices[0].id).toBe(
+    action.choice,
+  );
+  await marketAction({
+    kind: "order",
+    ...action,
+    side: "SELL",
+    key: randomUUID(),
+  });
+  auth.actor = buyer;
+  await marketAction({
+    kind: "order",
+    ...action,
+    side: "BUY",
+    key: randomUUID(),
+  });
+  auth.actor = admin;
+  await db.event.update({
+    where: { id: event.id },
+    data: { lockAt: new Date(0) },
+  });
+  const result = await marketAction({
+    kind: "resolveValue",
+    event: action.event,
+    value: 0.5,
+  });
+  expect(result.error).toBeUndefined();
+  expect((await board()).find((r) => r.name === buyer.username)!.profit).toBe(
+    450,
+  );
+  expect((await board()).find((r) => r.me)!.profit).toBe(-450);
   auth.actor = undefined;
 });

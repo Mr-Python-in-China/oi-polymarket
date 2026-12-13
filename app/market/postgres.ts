@@ -4,7 +4,8 @@ import type { Order as DatabaseOrder } from "~prisma/client";
 import prisma from "~/db";
 import { getUser } from "~/utils/getUser";
 
-import type { Book, Point, Level, Side, Standing } from "./types";
+import { payout } from "./contracts";
+import type { Book, Market, Point, Level, Side, Standing } from "./types";
 import { score } from "./valuation";
 
 // One statement gives the board a consistent snapshot. It is not part of
@@ -85,7 +86,7 @@ export async function readBook(): Promise<Book> {
             select: { enabled: true },
           },
           choices: {
-            orderBy: { id: "asc" },
+            orderBy: [{ role: "asc" }, { id: "asc" }],
             include: { positions: { where: { userId: who } } },
           },
         },
@@ -111,35 +112,55 @@ export async function readBook(): Promise<Book> {
         grouped.set(q.cid, levels);
       }
       const history = new Map(prices.map((p) => [p.cid, p]));
-      const markets = items.map((e) => ({
-        id: String(e.id),
-        title: e.title,
-        description: e.description,
-        category: e.category,
-        deadline: e.lockAt.getTime(),
-        examAt: e.examAt?.getTime() ?? null,
-        autoCancel: e.examPreferences[0]?.enabled ?? null,
-        winner: e.winnerId?.toString() ?? null,
-        volume: e.choices.reduce(
-          (n, c) => n + Number(history.get(c.id)?.volume ?? 0n),
-          0,
-        ),
-        choices: e.choices.map((c) => {
-          const ticks = history.get(c.id)?.ticks ?? [];
-          return {
-            id: String(c.id),
-            title: c.title,
-            price: e.winnerId
-              ? e.winnerId === c.id
-                ? 1000
-                : 0
-              : (ticks.at(-1)?.[1] ?? null),
-            history: ticks,
-            held: Number(c.positions[0]?.quantity ?? 0),
-            levels: grouped.get(c.id) ?? [],
-          };
-        }),
-      }));
+      const markets: Market[] = items.map((e) => {
+        const numeric =
+          e.valueMin == null || e.valueMax == null || !e.valueUnit
+            ? undefined
+            : {
+                min: e.valueMin / 100,
+                max: e.valueMax / 100,
+                unit: e.valueUnit,
+                result: e.valueResult === null ? null : e.valueResult / 100,
+              };
+        const paid =
+          numeric?.result != null ? payout(numeric, numeric.result) : null;
+        return {
+          numeric,
+          family:
+            e.seriesId && e.seriesTitle && e.subject
+              ? { id: e.seriesId, title: e.seriesTitle, option: e.subject }
+              : undefined,
+          id: String(e.id),
+          title: e.title,
+          description: e.description,
+          category: e.category,
+          deadline: e.lockAt.getTime(),
+          examAt: e.examAt?.getTime() ?? null,
+          autoCancel: e.examPreferences[0]?.enabled ?? null,
+          winner: e.winnerId?.toString() ?? null,
+          volume: e.choices.reduce(
+            (n, c) => n + Number(history.get(c.id)?.volume ?? 0n),
+            0,
+          ),
+          choices: e.choices.map((c) => {
+            const ticks = history.get(c.id)?.ticks ?? [];
+            return {
+              id: String(c.id),
+              title: c.title,
+              price: paid
+                ? paid[c.role === "HIGH" ? 0 : 1]
+                : e.winnerId
+                  ? e.winnerId === c.id
+                    ? 1000
+                    : 0
+                  : (ticks.at(-1)?.[1] ?? null),
+              history: ticks,
+              held: Number(c.positions[0]?.quantity ?? 0),
+              levels: grouped.get(c.id) ?? [],
+            };
+          }),
+        };
+      });
       const user = actor
         ? await tx.user.findUnique({ where: { id: who } })
         : null;

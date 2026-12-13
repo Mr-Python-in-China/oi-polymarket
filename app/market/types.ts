@@ -9,7 +9,15 @@ export interface Choice {
   held: number;
   levels: Level[];
 }
+export interface Bounds {
+  min: number;
+  max: number;
+  unit: string;
+}
+export type Structure = "single" | "numeric" | "independent";
 export interface Market {
+  numeric?: Bounds & { result: number | null };
+  family?: { id: string; title: string; option: string };
   id: string;
   title: string;
   description: string;
@@ -80,9 +88,12 @@ export type Action = (
   | { kind: "cancel"; id: string }
   | { kind: "cancelAll"; event: string }
   | { kind: "preference"; event?: string; enabled: boolean | null }
+  | { kind: "resolveValue"; event: string; value: number }
   | { kind: "settle"; event: string; choice: string }
   | {
       kind: "create";
+      structure?: Structure;
+      bounds?: Bounds;
       category: string;
       title: string;
       description: string;

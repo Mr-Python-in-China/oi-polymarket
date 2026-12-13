@@ -2117,6 +2117,153 @@ body {
   }
 }
 
+.oi .valueMark {
+  text-align: right;
+  max-width: 38%;
+  display: grid;
+  color: var(--blue);
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.oi .valueMark b {
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+}
+.oi .valueMark small,
+.oi .numHint,
+.oi .familyCaption {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.oi .numHint {
+  margin: 6px 0 0;
+}
+.oi .familyCaption {
+  margin: 14px 0 0;
+}
+.oi .numGraph {
+  padding-right: 74px;
+}
+.oi .numGraph .yAxis {
+  right: -72px;
+  max-width: 69px;
+  line-height: 1.2;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.oi .quote.numericQuote {
+  white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.oi .numericQuote b {
+  overflow-wrap: anywhere;
+}
+.oi .bounds {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.85fr;
+  gap: 10px;
+}
+.oi .bounds label,
+.oi .bounds input {
+  min-width: 0;
+}
+.oi .payPreview {
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 14px;
+  line-height: 1.6;
+}
+.oi .subjectChooser {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+  margin-bottom: 14px;
+  font-size: 0.95rem;
+}
+.oi .siblings {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.oi .siblings a {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 1 1 26%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.oi .siblings span {
+  color: var(--muted);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.oi .siblings a[aria-current],
+.oi .siblings a:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: #f0f6ff;
+}
+.oi .filters {
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.oi .filters button {
+  flex: none;
+}
+@media (max-width: 930px) {
+  .oi .toolbar {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .oi .filters {
+    flex-wrap: wrap;
+  }
+  .oi .filters button {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 560px) {
+  .oi .filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .oi .filters button {
+    padding: 7px 2px;
+  }
+  .oi .siblings a {
+    min-width: 0;
+    padding: 8px;
+    gap: 7px;
+    flex: 1 1 auto;
+  }
+  .oi .numericQuote b {
+    font-size: 1.5rem;
+  }
+}
+@media (max-width: 700px) {
+  .oi .compare .xAxis span:nth-child(2),
+  .oi .compare .xAxis span:nth-child(4) {
+    display: none;
+  }
+  .oi .compare .xAxis span:nth-child(3),
+  .oi .compare .xAxis span:nth-child(5) {
+    display: inline;
+  }
+}
+
 .pendingReceipt {
   gap: 12px;
   margin: 12px 0;
