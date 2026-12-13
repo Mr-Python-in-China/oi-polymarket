@@ -16,6 +16,7 @@ export interface Bounds {
 }
 export type Structure = "single" | "numeric" | "independent";
 export interface Market {
+  hidden?: boolean;
   numeric?: Bounds & { result: number | null };
   family?: { id: string; title: string; option: string };
   id: string;
@@ -72,10 +73,20 @@ export const categories = [
   "其他",
 ];
 export type Query =
+  | { kind: "manage" }
   | { kind: "standings" }
   | { kind: "history"; event?: string; before?: string }
   | { kind: "receipt"; key: string };
 export type Action = (
+  | {
+      kind: "edit";
+      event: string;
+      title: string;
+      description: string;
+      subject?: string;
+      choices: { id: string; title: string }[];
+    }
+  | { kind: "setHidden"; event: string; hidden: boolean }
   | {
       kind: "order";
       event: string;

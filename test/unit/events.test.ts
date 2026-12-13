@@ -31,6 +31,7 @@ describe("listEvents", () => {
     expect(await listEvents(undefined)).toEqual({ events: [], hasMore: false });
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { hidden: false },
         cursor: undefined,
         skip: 0,
         take: 65,
