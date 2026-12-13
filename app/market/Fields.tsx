@@ -241,7 +241,12 @@ function issueFor(el: HTMLInputElement | HTMLTextAreaElement) {
       return label + "应在 " + el.min + " 至 " + el.max + " 之间。";
     if (v.stepMismatch)
       return (
-        label + (el.step === "0.01" ? "最多保留两位小数。" : "需要填写整数。")
+        label +
+        (el.step === "0.00001"
+          ? "最多保留五位小数。"
+          : el.step === "0.01"
+            ? "最多保留两位小数。"
+            : "需要填写整数。")
       );
   }
   return v.valid ? "" : "请检查" + label + "。";

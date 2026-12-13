@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 import prisma from "~/db";
+import { validBounds, validValue, toCents } from "~/market/contracts";
 import { orderMessage } from "~/market/orders";
 import { readBook, readStandings, readHistory } from "~/market/postgres";
 import { type ResponseData, categories } from "~/market/types";
@@ -48,7 +49,21 @@ const command = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("settle"), event: id, choice: id }),
   z.object({
+    kind: z.literal("resolveValue"),
+    event: id,
+    value: z.number().refine(validValue),
+  }),
+  z.object({
     kind: z.literal("create"),
+    structure: z.enum(["single", "independent", "numeric"]).optional(),
+    bounds: z
+      .object({
+        min: z.number(),
+        max: z.number(),
+        unit: z.string().trim().min(1).max(8),
+      })
+      .refine(validBounds)
+      .optional(),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(2000),
     category: z.enum(categories),
@@ -127,6 +142,11 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         await prisma.$executeRaw`SELECT exchange_set(${user.id},${c.event},${BigInt(c.quantity)},${c.key})`;
         message = c.quantity > 0 ? "已获得全套份额" : "已合并份额，金牌已返还";
         break;
+      case "resolveValue":
+        if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
+        await prisma.$executeRaw`SELECT settle_numeric(${user.id},${c.event},${toCents(c.value)}::integer)`;
+        message = "数值结果已结算";
+        break;
       case "settle":
         if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
         await prisma.$executeRaw`SELECT settle_event(${user.id},${c.event},${c.choice})`;
@@ -134,6 +154,8 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         break;
       case "create": {
         if (user.role !== "ADMIN") return { error: "仅管理员可以创建市场" };
+        if ((c.structure === "numeric") !== !!c.bounds)
+          return { error: "请检查数值上下限和单位" };
         if (c.deadline <= Date.now())
           return { error: "截止时间须晚于当前时间" };
         if (
@@ -156,25 +178,54 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
               throw new Error("Idempotency key reused");
             return payload.data.id;
           }
-          const event = await tx.event.create({
-            data: {
-              title: c.title,
-              description: c.description,
-              category: c.category,
-              lockAt: new Date(c.deadline),
-              examAt: c.examAt ? new Date(c.examAt) : null,
-              createById: user.id,
-              choices: { create: c.choices.map((title) => ({ title })) },
-            },
-          });
+          const seriesId =
+            c.structure === "independent" ? crypto.randomUUID() : null;
+          const subjects = seriesId ? c.choices : [null];
+          let first = "";
+          for (const subject of subjects) {
+            const titles = subject
+              ? ["是", "否"]
+              : c.bounds
+                ? ["看高", "看低"]
+                : c.choices;
+            const event = await tx.event.create({
+              data: {
+                title: subject ? c.title + " · " + subject : c.title,
+                description: c.description,
+                category: c.category,
+                lockAt: new Date(c.deadline),
+                examAt: c.examAt ? new Date(c.examAt) : null,
+                seriesId,
+                seriesTitle: seriesId ? c.title : null,
+                subject,
+                valueMin: c.bounds ? toCents(c.bounds.min) : null,
+                valueMax: c.bounds ? toCents(c.bounds.max) : null,
+                valueUnit: c.bounds?.unit,
+                createById: user.id,
+              },
+            });
+            const roles = subject
+              ? (["YES", "NO"] as const)
+              : c.bounds
+                ? (["HIGH", "LOW"] as const)
+                : null;
+            await tx.choice.createMany({
+              data: titles.map((title, i) => ({
+                eventId: event.id,
+                title,
+                role: roles?.[i] ?? "NORMAL",
+              })),
+            });
+            if (!first) first = String(event.id);
+          }
           await tx.marketRequest.create({
             data: {
               userId: user.id,
               requestKey: c.key,
-              payload: { spec, id: String(event.id) },
+              payload: { spec, id: first },
             },
           });
-          return String(event.id);
+          return first;
         });
         message = "市场已创建";
         break;
@@ -187,6 +238,8 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
       "Insufficient holdings": "可用持仓不足",
       closed: "已截止，无法下单",
       "Exam already started": "已开考或没有设置开考时间",
+      "Invalid numeric result": "结算结果不在有效范围内",
+      "Expected numeric settlement": "此市场须按数值结算",
       "Still open": "截止后才可结算",
       "Permission denied": "没有操作权限",
       "Already settled": "该市场已结算",

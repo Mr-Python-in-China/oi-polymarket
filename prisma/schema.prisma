@@ -38,6 +38,13 @@ model User {
 }
 
 model Event {
+  valueMin        Int?
+  valueMax        Int?
+  valueUnit       String?
+  valueResult     Int?
+  seriesId        String?
+  seriesTitle     String?
+  subject         String?
   profits         SettlementProfit[]
   id              BigInt             @id @default(autoincrement())
   title           String
@@ -55,15 +62,26 @@ model Event {
   createById      BigInt
   createBy        User               @relation(fields: [createById], references: [id])
   createdAt       DateTime           @default(now())
+
+  @@index([seriesId])
+}
+
+enum ChoiceRole {
+  NORMAL
+  HIGH
+  LOW
+  YES
+  NO
 }
 
 model Choice {
-  tradedVolume BigInt  @default(0)
+  role         ChoiceRole @default(NORMAL)
+  tradedVolume BigInt     @default(0)
   trades       Trade[]
-  id           BigInt  @id @default(autoincrement())
+  id           BigInt     @id @default(autoincrement())
   title        String
   eventId      BigInt
-  event        Event   @relation(fields: [eventId], references: [id])
+  event        Event      @relation(fields: [eventId], references: [id])
   orders       Order[]
 
   wins      Event[]    @relation("Winner")

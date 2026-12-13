@@ -1,13 +1,14 @@
 import { openOrder, type Market, type Order, type Standing } from "./types.ts";
 
-type Prices = Pick<Market, "winner" | "choices">;
+type Prices = Pick<Market, "winner" | "choices" | "numeric">;
 
 // A full set has a fixed payout even if the independently traded prices diverge.
 // Allocate that collateral across its legs so portfolio rows reconcile exactly.
 export function valueMarket(market: Prices, quantities: Map<string, number>) {
   const lines = new Map<string, number>();
   const { choices } = market;
-  if (market.winner || !choices.length) return lines;
+  if (market.winner || market.numeric?.result != null || !choices.length)
+    return lines;
   const sets = Math.min(...choices.map((c) => quantities.get(c.id) ?? 0));
   const weights = choices.map((c) => c.price ?? 0);
   const total = weights.reduce((sum, n) => sum + n, 0);

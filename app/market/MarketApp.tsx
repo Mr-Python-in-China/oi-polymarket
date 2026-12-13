@@ -9,6 +9,7 @@ import {
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Comparison } from "./Comparison";
+import { settled, implied, marketValue, quoteText } from "./contracts";
 import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
 import {
@@ -19,7 +20,13 @@ import {
   type Pending,
 } from "./orders";
 import { PageChrome, Sheet, CategoryNav } from "./Surface";
-import { OrderPanel, Portfolio, CreateForm, Orders } from "./Trading";
+import {
+  OrderPanel,
+  Portfolio,
+  CreateForm,
+  Orders,
+  ResolveValue,
+} from "./Trading";
 import {
   type Action,
   type Book,
@@ -34,7 +41,7 @@ import {
   timeText,
 } from "./types";
 const status = (m: Market, t: number) =>
-  m.winner ? "已结算" : m.deadline <= t ? "待结算" : "进行中";
+  settled(m) ? "已结算" : m.deadline <= t ? "待结算" : "进行中";
 const shortTitle = (m: Market) =>
   m.sample
     ? ((
@@ -90,29 +97,36 @@ function Card({
       <a className="cardlead" href={link(m)}>
         <Badge index={+m.id} category={m.category} />
         <strong>{m.title}</strong>
-        {m.choices.length === 2 && (
-          <div className="meter">
-            <svg viewBox="0 0 64 37">
-              <path
-                d="M4 33a28 28 0 0 1 56 0"
-                fill="none"
-                stroke="#e8edf3"
-                strokeWidth="6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M4 33a28 28 0 0 1 56 0"
-                fill="none"
-                stroke={p >= 500 ? "#13ae74" : "#f16b75"}
-                strokeWidth="6"
-                strokeLinecap="round"
-                pathLength="1000"
-                strokeDasharray={p + " 1000"}
-              />
-            </svg>
-            <b>{pct(first.price)}</b>
-            <small>{first.title}</small>
+        {m.numeric ? (
+          <div className="valueMark">
+            <b>{marketValue(m)}</b>
+            <small>{settled(m) ? "最终结果" : "预测值"}</small>
           </div>
+        ) : (
+          m.choices.length === 2 && (
+            <div className="meter">
+              <svg viewBox="0 0 64 37">
+                <path
+                  d="M4 33a28 28 0 0 1 56 0"
+                  fill="none"
+                  stroke="#e8edf3"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M4 33a28 28 0 0 1 56 0"
+                  fill="none"
+                  stroke={p >= 500 ? "#13ae74" : "#f16b75"}
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  pathLength="1000"
+                  strokeDasharray={p + " 1000"}
+                />
+              </svg>
+              <b>{pct(first.price)}</b>
+              <small>{first.title}</small>
+            </div>
+          )
         )}
       </a>
       <div className={"pickrow " + (m.choices.length > 2 ? "multi" : "")}>
@@ -126,7 +140,9 @@ function Card({
             }
           >
             <span>{c.title}</span>
-            {(m.choices.length > 2 || c.price != null) && <b>{pct(c.price)}</b>}
+            {(m.choices.length > 2 || c.price != null) && (
+              <b>{quoteText(m, c.price)}</b>
+            )}
           </a>
         ))}
       </div>
@@ -146,7 +162,18 @@ function Card({
     </article>
   );
 }
-function History({ c, now }: { c: Choice; now: number }) {
+function History({
+  c,
+  now,
+  m,
+  index,
+}: {
+  c: Choice;
+  now: number;
+  m: Market;
+  index: number;
+}) {
+  const b = m.numeric;
   const [range, set] = useState(7);
   const points = useMemo(
     () =>
@@ -155,22 +182,31 @@ function History({ c, now }: { c: Choice; now: number }) {
         : c.history,
     [c.history, now, range],
   );
-  const delta =
-    c.price != null && points.length > 1 ? c.price - points[0][1] : 0;
+  const series = useMemo(
+    () =>
+      b && index === 1
+        ? points.map(([t, v]): [number, number] => [t, 1000 - v])
+        : points,
+    [b, index, points],
+  );
+  const delta = series.length > 1 ? series.at(-1)![1] - series[0][1] : 0;
+  const shownDelta = b
+    ? Math.abs(Number(((delta * (b.max - b.min)) / 1000).toFixed(5)))
+    : Math.abs(delta) / 10;
   return (
     <>
       <div className="chartTop">
-        <div className="quote">
-          <b>{pct(c.price)}</b>
+        <div className={"quote" + (b ? " numericQuote" : "")}>
+          <b>{marketValue(m, index)}</b>
           <span
-            data-tip="所选区间变化（百分点）"
+            data-tip="所选区间的成交变化"
             className={delta >= 0 ? "green" : "red"}
           >
-            {delta === 0
+            {shownDelta === 0
               ? ""
               : (delta > 0 ? "▲ " : "▼ ") +
-                Number((Math.abs(delta) / 10).toFixed(1)) +
-                " 个百分点"}
+                shownDelta +
+                (b ? b.unit : " 个百分点")}
           </span>
         </div>
         <div className="ranges" aria-label="时间范围">
@@ -192,8 +228,11 @@ function History({ c, now }: { c: Choice; now: number }) {
           ))}
         </div>
       </div>
-      <div className="graph">
-        <Trend points={points} />
+      <div className={"graph" + (b ? " numGraph" : "")}>
+        <Trend
+          points={series}
+          formatPrice={b ? (v) => implied(b, v) + b.unit : undefined}
+        />
         {points.length >= 2 && (
           <div className="xAxis">
             {[0, 1, 2, 3, 4, 5].map((i) => {
@@ -249,7 +288,7 @@ function Featured({
           </>
         ) : (
           <>
-            <History c={c} now={now} />
+            <History c={c} now={now} m={m} index={i} />
             <div className="legend">
               {m.choices.slice(0, 3).map((v, j) => (
                 <button
@@ -258,7 +297,7 @@ function Featured({
                   onClick={() => set(j)}
                 >
                   <i />
-                  {v.title} <b>{pct(v.price)}</b>
+                  {v.title} <b>{quoteText(m, v.price)}</b>
                 </button>
               ))}
               <a className="viewbtn" href={link(m, i)}>
@@ -283,7 +322,7 @@ function Featured({
                 <small>{compact(v.volume)} 金牌成交额</small>
               </div>
               <Trend points={v.choices[0].history.slice(-45)} mini />
-              <b>{pct(v.choices[0].price)}</b>
+              <b>{marketValue(v)}</b>
             </a>
           ))}
         </div>
@@ -306,6 +345,12 @@ function readView(book: Book, search: string, eventId?: string) {
         : p.has("portfolio") && book.viewer
           ? "portfolio"
           : "home",
+    filter:
+      p.get("type") === "numeric"
+        ? "数值预测"
+        : p.get("type") === "independent"
+          ? "独立判断"
+          : "全部",
     query: p.get("q") ?? "",
     category: p.get("category") ?? "热门",
     choice:
@@ -332,7 +377,7 @@ export function MarketApp({
     [eventId, setEventId] = useState(first.eventId),
     [query, setQuery] = useState(first.query),
     [category, setCategory] = useState(first.category),
-    [filter, setFilter] = useState("全部"),
+    [filter, setFilter] = useState(first.filter),
     [sort, setSort] = useState("默认排序");
   const [mode, setMode] = useState(first.mode),
     [modal, setModal] = useState(first.modal),
@@ -358,7 +403,7 @@ export function MarketApp({
     setChoice(next.choice);
     setCategory(next.category);
     setQuery(next.query);
-    setFilter("全部");
+    setFilter(next.filter);
     setSort("默认排序");
     setLimit(12);
     setHint(null);
@@ -640,7 +685,10 @@ export function MarketApp({
           )
             .toLowerCase()
             .includes(term)) &&
-        (filter === "全部" || status(v, now) === filter),
+        (filter === "全部" ||
+          status(v, now) === filter ||
+          (filter === "数值预测" && !!v.numeric) ||
+          (filter === "独立判断" && !!v.family)),
     );
     if (sort === "成交额最高") rows.sort((a, b) => b.volume - a.volume);
     if (sort === "即将截止")
@@ -652,6 +700,19 @@ export function MarketApp({
     if (sort === "最新发布") rows.sort((a, b) => +b.id - +a.id);
     return rows;
   }, [mode, markets, category, marks, query, filter, sort, now]);
+  const family = useMemo(
+    () =>
+      m?.family
+        ? markets
+            .filter((v) => v.family?.id === m.family?.id)
+            .sort((a, b) => +a.id - +b.id)
+        : [],
+    [m, markets],
+  );
+  const related = useMemo(
+    () => family.map((v) => ({ ...v.choices[0], title: v.family!.option })),
+    [family],
+  );
   const selected = m?.choices[choice] ?? m?.choices[0];
   function dialog(s: string) {
     setError("");
@@ -816,11 +877,28 @@ export function MarketApp({
             )}
             <div className="toolbar">
               <div className="filters">
-                {["全部", "进行中", "待结算", "已结算"].map((f) => (
+                {[
+                  "全部",
+                  "进行中",
+                  "待结算",
+                  "已结算",
+                  "数值预测",
+                  "独立判断",
+                ].map((f) => (
                   <button
                     key={f}
                     aria-pressed={filter === f}
                     onClick={() => {
+                      const url = new URL(location.href);
+                      const kind =
+                        f === "数值预测"
+                          ? "numeric"
+                          : f === "独立判断"
+                            ? "independent"
+                            : "";
+                      if (kind) url.searchParams.set("type", kind);
+                      else url.searchParams.delete("type");
+                      history.replaceState(history.state, "", url);
                       setFilter(f);
                       setLimit(12);
                     }}
@@ -926,11 +1004,22 @@ export function MarketApp({
                       {timeText(m.examAt)}（北京时间）
                     </div>
                   )}
-                  {m.choices.length > 2 ? (
+                  {m.family ? (
+                    <>
+                      <p className="familyCaption">
+                        各项可同时成立，点击图例可隐藏或显示「是」的走势。
+                      </p>
+                      <Comparison
+                        key={m.family.id}
+                        choices={related}
+                        now={now}
+                      />
+                    </>
+                  ) : m.choices.length > 2 ? (
                     <Comparison key={m.id} choices={m.choices} now={now} />
                   ) : (
                     <>
-                      <History c={selected} now={now} />
+                      <History c={selected} now={now} m={m} index={choice} />
                       <div className="legend">
                         {m.choices.map((c, i) => (
                           <button
@@ -939,7 +1028,7 @@ export function MarketApp({
                             onClick={() => choose(i)}
                           >
                             <i />
-                            {c.title} <b>{pct(c.price)}</b>
+                            {c.title} <b>{quoteText(m, c.price)}</b>
                           </button>
                         ))}
                       </div>
@@ -955,7 +1044,7 @@ export function MarketApp({
                           aria-pressed={i === choice}
                           onClick={() => choose(i)}
                         >
-                          {v.title} {pct(v.price)}
+                          {v.title} {quoteText(m, v.price)}
                         </button>
                       ))}
                     </div>
@@ -1018,8 +1107,20 @@ export function MarketApp({
                     截止于 {timeText(m.deadline)}（北京时间）
                   </p>
                   <p>
-                    胜出选项每份兑付 1,000
-                    金牌，其他份额归零。未成交的委托将在结算时自动撤销。
+                    {m.numeric ? (
+                      <>
+                        {m.numeric.min} 至 {m.numeric.max} {m.numeric.unit}
+                        。每份看高按最终结果在区间中的位置，从 0 到 1,000
+                        金牌等比例兑付，四舍五入取整。每份看低兑付余下的金牌，两份合计
+                        1,000 金牌。
+                      </>
+                    ) : (
+                      <>
+                        {m.family ? "本项单独结算，其他选项可以同时成立。" : ""}
+                        胜出选项每份兑付 1,000 金牌，其他份额归零。
+                      </>
+                    )}
+                    未成交的委托将在结算时自动撤销。
                   </p>
                 </section>
               </div>
@@ -1034,6 +1135,30 @@ export function MarketApp({
                   book={book}
                   openSet={() => dialog("set")}
                   openSettle={() => dialog("settle")}
+                  subjects={
+                    m.family && (
+                      <div className="subjectChooser">
+                        <b>交易对象</b>
+                        <div className="siblings" aria-label="选择独立市场">
+                          {family.map((v) => (
+                            <a
+                              key={v.id}
+                              href={link(v)}
+                              aria-current={v.id === m.id ? "page" : undefined}
+                            >
+                              <strong>{v.family!.option}</strong>
+                              {v.winner && (
+                                <span>
+                                  已结算 ·{" "}
+                                  {v.choices[0].id === v.winner ? "是" : "否"}
+                                </span>
+                              )}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  }
                 />
                 {viewer && (
                   <Orders
@@ -1129,6 +1254,17 @@ export function MarketApp({
                 68%。暂无交易的选项显示为「—」。各选项独立撮合，报价之和可能不等于
                 100%。
               </p>
+              <h3>数值预测</h3>
+              <p>
+                输入分数或排名即可换算限价。比如 0 至 600 分的市场，最终结果为
+                450 分，每份看高兑付 750 金牌，每份看低兑付 250
+                金牌。图表把成交价换算为预测值。
+              </p>
+              <h3>独立判断</h3>
+              <p>
+                每个选项都有自己的「是 /
+                否」盘口，独立交易和结算，可以同时有多个正确答案。
+              </p>
               <h3>买入和卖出</h3>
               <p>
                 以限价下单，优先匹配更有利的价格，同价时按时间排序。未成交部分保留在订单簿，可在「我的资产」撤销。卖出前需要持有该选项。
@@ -1149,8 +1285,8 @@ export function MarketApp({
               </p>
               <h3>结算</h3>
               <p>
-                截止后由管理员确认结果。每份胜出选项兑换 1,000
-                金牌，其他份额归零。金牌仅供模拟使用，无现金价值。
+                截止后由管理员确认结果。互斥选项和独立判断按每份胜出选项兑换
+                1,000 金牌，其他份额归零。金牌仅供模拟使用，无现金价值。
               </p>
               {book.preview && (
                 <p>
@@ -1198,23 +1334,28 @@ export function MarketApp({
               </button>
             </MarketForm>
           )}
-          {m && modal === "settle" && selected && (
-            <div className="stack">
-              <p>
-                确认「{selected.title}
-                」为胜出选项？未成交挂单将退还，所有持仓将兑付或归零。此操作不可撤销。
-              </p>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  send({ kind: "settle", event: m.id, choice: selected.id })
-                }
-              >
-                确认结算「{selected.title}」
-              </button>
-            </div>
-          )}
+          {m &&
+            modal === "settle" &&
+            selected &&
+            (m.numeric ? (
+              <ResolveValue m={m} {...actions} />
+            ) : (
+              <div className="stack">
+                <p>
+                  {m.title} · 确认「{selected.title}
+                  」为胜出选项？未成交挂单将退还，所有持仓将兑付或归零。此操作不可撤销。
+                </p>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    send({ kind: "settle", event: m.id, choice: selected.id })
+                  }
+                >
+                  确认结算「{selected.title}」
+                </button>
+              </div>
+            ))}
           {error && (
             <p className="red" role="alert">
               {error}

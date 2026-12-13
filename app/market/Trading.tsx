@@ -2,12 +2,22 @@ import { useEffect, useState } from "react";
 
 import { Badge, Coin, Icon } from "./art";
 import { DateField } from "./Calendar";
+import {
+  implied,
+  marketValue,
+  payout,
+  quoteText,
+  settled,
+  validValue,
+  validQuote,
+  quotePrice,
+} from "./contracts";
 import { choicesFor, MarketForm, Pick, Stepper, RulesInput } from "./Fields";
 import { bestPrice } from "./orders";
 import {
   categories,
   openOrder,
-  pct,
+  type Structure,
   number,
   timeText,
   type Execute,
@@ -89,6 +99,7 @@ export function OrderPanel({
   busy,
   openSet,
   openSettle,
+  subjects,
 }: Common & {
   m: Market;
   choice: number;
@@ -96,7 +107,10 @@ export function OrderPanel({
   hint: { price: number; side: Side } | null;
   openSet: () => void;
   openSettle: () => void;
+  subjects?: React.ReactNode;
 }) {
+  const b = m.numeric;
+  const [target, setTarget] = useState<string | null>(null);
   const [side, setSide] = useState<Side>("BUY"),
     [price, setPrice] = useState(
       String(bestPrice(m.choices[choice], "BUY", book.orders)),
@@ -104,11 +118,13 @@ export function OrderPanel({
     [qty, setQty] = useState("1");
   useEffect(() => {
     if (hint) {
+      setTarget(null);
       setSide(hint.side);
       setPrice(String(hint.price));
     }
   }, [hint]);
   useEffect(() => {
+    setTarget(null);
     setPrice(String(bestPrice(m.choices[choice], side, book.orders)));
   }, [choice]);
   const buy = side === "BUY",
@@ -130,6 +146,7 @@ export function OrderPanel({
     !Number.isInteger(+price);
   return (
     <section className="panel box trading" id="trade">
+      {subjects}
       {!closed ? (
         <div className="side">
           {(["BUY", "SELL"] as const).map((s) => (
@@ -137,6 +154,7 @@ export function OrderPanel({
               aria-pressed={side === s}
               key={s}
               onClick={() => {
+                setTarget(null);
                 setSide(s);
                 setPrice(String(bestPrice(m.choices[choice], s, book.orders)));
               }}
@@ -147,7 +165,7 @@ export function OrderPanel({
           <span>限价委托</span>
         </div>
       ) : (
-        <h2>{m.winner ? "已结算" : "等待结算"}</h2>
+        <h2>{settled(m) ? "已结算" : "等待结算"}</h2>
       )}
       <div className="outcomes">
         {m.choices.map((p, i) => (
@@ -157,19 +175,27 @@ export function OrderPanel({
             onClick={() => choose(i)}
             aria-pressed={choice === i}
           >
-            {p.title} {pct(p.price)}
+            {p.title} {quoteText(m, p.price)}
           </button>
         ))}
       </div>
       {closed ? (
         <div className="stack">
-          {m.winner ? (
+          {b && b.result != null ? (
+            <div className="payPreview">
+              <b>最终结果　{marketValue(m)}</b>
+              <p>
+                每份看高兑付 {payout(b, b.result)[0]} 金牌， 每份看低兑付{" "}
+                {payout(b, b.result)[1]} 金牌。
+              </p>
+            </div>
+          ) : m.winner ? (
             <p>
               胜出选项为「{m.choices.find((a) => a.id === m.winner)?.title}」
             </p>
           ) : user?.admin ? (
             <button className="primary" onClick={openSettle}>
-              结算为「{c.title}」
+              {b ? "录入数值结果" : "结算为「" + c.title + "」"}
             </button>
           ) : (
             <p>截止后不可下单，请等待管理员公布结果。</p>
@@ -190,6 +216,38 @@ export function OrderPanel({
               });
           }}
         >
+          {b && (
+            <>
+              <label className="field">
+                预测值 <span>{b.unit}</span>
+                <input
+                  type="number"
+                  min={b.min}
+                  max={b.max}
+                  inputMode="decimal"
+                  step="0.00001"
+                  required
+                  aria-label="预测值"
+                  value={target ?? (unpriced ? "" : implied(b, +price, choice))}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const x = Number(raw);
+                    setTarget(raw);
+                    setPrice(
+                      raw && validQuote(x) && x >= b.min && x <= b.max
+                        ? String(quotePrice(b, x, choice))
+                        : "",
+                    );
+                  }}
+                />
+              </label>
+              <p className="numHint">
+                {b.min} 至 {b.max} {b.unit} ·{" "}
+                {choice === 0 ? "结果越高，兑付越多" : "结果越低，兑付越多"}
+                {b.unit === "名" ? "。名次靠前对应较小数值。" : ""}
+              </p>
+            </>
+          )}
           <div className="field">
             <div>
               限价 <span>金牌 / 份</span>
@@ -199,9 +257,17 @@ export function OrderPanel({
               max={1000}
               label="限价"
               value={price}
-              update={setPrice}
+              update={(v) => {
+                setTarget(null);
+                setPrice(v);
+              }}
             />
           </div>
+          {b && !unpriced && (
+            <p className="numHint">
+              按整金牌报价，当前限价对应 {implied(b, +price, choice)} {b.unit}。
+            </p>
+          )}
           <div className="field">
             <div>
               数量 <span>份</span>
@@ -249,7 +315,7 @@ export function OrderPanel({
             </div>
             {buy && (
               <div className="row">
-                <span>若胜出可兑付</span>
+                <span>{b ? "最高可兑付" : "若胜出可兑付"}</span>
                 <b className="green">{number(Math.max(0, n * 1000))}</b>
               </div>
             )}
@@ -519,8 +585,8 @@ export function Portfolio({
               <div className="grow">
                 <strong>{m.title}</strong>
                 <div className="muted">
-                  {c.title} · {pct(c.price)} · 可用 {number(c.held)} 份 · 冻结{" "}
-                  {number(reserved)} 份
+                  {c.title} · {quoteText(m, c.price)} · 可用 {number(c.held)} 份
+                  · 冻结 {number(reserved)} 份
                 </div>
               </div>
               <b>{number(account.lines.get(c.id) ?? 0)}</b>
@@ -546,7 +612,54 @@ export function Portfolio({
     </div>
   );
 }
+export function ResolveValue({ m, send, busy }: Controls & { m: Market }) {
+  const [value, set] = useState("");
+  const b = m.numeric;
+  if (!b) return null;
+  const x = Number(value);
+  const pay =
+    value && validValue(x) && x >= b.min && x <= b.max ? payout(b, x) : null;
+  return (
+    <MarketForm
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pay && !busy)
+          void send({ kind: "resolveValue", event: m.id, value: x });
+      }}
+    >
+      <b>{m.title}</b>
+      <label>
+        最终结果（{b.min} 至 {b.max} {b.unit}）
+        <input
+          type="number"
+          required
+          min={b.min}
+          max={b.max}
+          step="0.01"
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          aria-label="最终结果"
+        />
+      </label>
+      {pay && (
+        <div className="payPreview">
+          <b>每份兑付</b>
+          <p>
+            看高 {pay[0]} 金牌 · 看低 {pay[1]} 金牌
+          </p>
+        </div>
+      )}
+      <p>未成交挂单将退还，所有持仓按上方金额兑付。结算后无法撤销。</p>
+      <button type="submit" className="primary" disabled={busy || !pay}>
+        {pay ? "确认按 " + x + b.unit + " 结算" : "录入有效结果后结算"}
+      </button>
+    </MarketForm>
+  );
+}
 export function CreateForm({ send, busy }: Controls) {
+  const [structure, change] = useState<Structure>("single");
+  const [rangeError, setRangeError] = useState("");
   const [options, setOptions] = useState(["是", "否"]);
   return (
     <MarketForm
@@ -554,8 +667,23 @@ export function CreateForm({ send, busy }: Controls) {
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
+        const bounds =
+          structure === "numeric"
+            ? {
+                min: Number(data.get("min")),
+                max: Number(data.get("max")),
+                unit: String(data.get("unit")).trim(),
+              }
+            : undefined;
+        if (bounds && bounds.min >= bounds.max) {
+          setRangeError("上限必须大于下限。");
+          return;
+        }
+        setRangeError("");
         void send({
           kind: "create",
+          structure,
+          bounds,
           title: String(data.get("title")),
           category: String(data.get("category")),
           deadline: Date.parse(String(data.get("deadline")) + ":00+08:00"),
@@ -563,7 +691,7 @@ export function CreateForm({ send, busy }: Controls) {
             ? Date.parse(String(data.get("examAt")) + ":00+08:00")
             : undefined,
           description: String(data.get("description")),
-          choices: options,
+          choices: structure === "numeric" ? ["看高", "看低"] : options,
         });
       }}
     >
@@ -576,6 +704,31 @@ export function CreateForm({ send, busy }: Controls) {
           required
         />
       </label>
+      <div className="controlField">
+        <div className="controlLabel">市场类型</div>
+        <Pick
+          label="市场类型"
+          value={structure}
+          options={[
+            { key: "single", text: "互斥选项", hint: "只有一个正确结果" },
+            {
+              key: "independent",
+              text: "独立判断",
+              hint: "多个条件可同时成立",
+            },
+            {
+              key: "numeric",
+              text: "数值预测",
+              hint: "按分数、排名等数值结算",
+            },
+          ]}
+          change={(next) => {
+            change(next as Structure);
+            setRangeError("");
+            setOptions(next === "single" ? ["是", "否"] : ["", ""]);
+          }}
+        />
+      </div>
       <div className="controlField">
         <div className="controlLabel">赛事</div>
         <Pick label="赛事" name="category" options={choicesFor(categories)} />
@@ -596,40 +749,103 @@ export function CreateForm({ send, busy }: Controls) {
         结算规则
         <RulesInput />
       </label>
-      <div className="row">
-        <b>选项</b>
-        <button
-          type="button"
-          className="blue"
-          disabled={options.length >= 16}
-          onClick={() => setOptions([...options, ""])}
-        >
-          添加选项
-        </button>
-      </div>
-      {options.map((v, i) => (
-        <div className="row" key={i}>
-          <input
-            aria-label={"选项 " + (i + 1)}
-            maxLength={60}
-            value={v}
-            required
-            onChange={(e) =>
-              setOptions(options.map((x, j) => (i === j ? e.target.value : x)))
-            }
-          />
-          {options.length > 2 && (
-            <button
-              aria-label="移除选项"
-              type="button"
-              className="icon"
-              onClick={() => setOptions(options.filter((_, j) => j !== i))}
-            >
-              <Icon name="close" />
-            </button>
+      {structure === "numeric" ? (
+        <>
+          <div className="bounds">
+            <label>
+              下限
+              <input
+                type="number"
+                required
+                name="min"
+                min="-1000000"
+                max="1000000"
+                step="0.01"
+                defaultValue="0"
+              />
+            </label>
+            <label>
+              上限
+              <input
+                type="number"
+                required
+                name="max"
+                min="-1000000"
+                max="1000000"
+                step="0.01"
+                defaultValue="600"
+              />
+            </label>
+            <label>
+              单位
+              <input
+                type="text"
+                required
+                name="unit"
+                maxLength={8}
+                defaultValue="分"
+              />
+            </label>
+          </div>
+          {rangeError && (
+            <p role="alert" className="red">
+              {rangeError}
+            </p>
           )}
-        </div>
-      ))}
+          <small>
+            按最终数值在区间内的位置兑付，看高与看低合计 1,000
+            金牌。排名越靠前，数值越小。请说明实际结果超出区间时的处理方式。
+          </small>
+        </>
+      ) : (
+        <>
+          {structure === "independent" && (
+            <small>
+              每个选项单独生成一个「是 /
+              否」市场，可有多个「是」，也可以全部为「否」。
+            </small>
+          )}
+          <div className="row">
+            <b>选项</b>
+            <button
+              type="button"
+              className="blue"
+              disabled={options.length >= 16}
+              onClick={() => setOptions([...options, ""])}
+            >
+              添加选项
+            </button>
+          </div>
+          {options.map((v, i) => (
+            <div className="row" key={i}>
+              <input
+                aria-label={"选项 " + (i + 1)}
+                placeholder={
+                  structure === "independent" ? "输入选手名或独立条件" : ""
+                }
+                maxLength={60}
+                value={v}
+                required
+                onChange={(e) =>
+                  setOptions(
+                    options.map((x, j) => (i === j ? e.target.value : x)),
+                  )
+                }
+              />
+              {options.length > 2 && (
+                <button
+                  aria-label="移除选项"
+                  type="button"
+                  className="icon"
+                  onClick={() => setOptions(options.filter((_, j) => j !== i))}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+          ))}
+        </>
+      )}
       <button className="primary" disabled={busy}>
         {busy ? "创建中…" : "确认创建"}
       </button>

@@ -239,9 +239,11 @@ export function Badge({
 export function Trend({
   points,
   mini = false,
+  formatPrice,
 }: {
   points: Point[];
   mini?: boolean;
+  formatPrice?: (v: number) => string;
 }) {
   if (points.length < 2)
     return mini ? null : (
@@ -249,10 +251,18 @@ export function Trend({
         {points.length ? "再成交一笔即可显示价格走势" : "暂无成交记录"}
       </div>
     );
-  return <Plot points={points} mini={mini} />;
+  return <Plot points={points} mini={mini} formatPrice={formatPrice} />;
 }
 
-function Plot({ points, mini }: { points: Point[]; mini: boolean }) {
+function Plot({
+  points,
+  mini,
+  formatPrice,
+}: {
+  points: Point[];
+  mini: boolean;
+  formatPrice?: (v: number) => string;
+}) {
   const [focus, setFocus] = useState<number | null>(null);
   const uid = useId().replaceAll(":", "");
   // Moving the crosshair only changes the cursor, not the SVG geometry.
@@ -306,7 +316,7 @@ function Plot({ points, mini }: { points: Point[]; mini: boolean }) {
       <svg
         viewBox="0 0 600 155"
         preserveAspectRatio="none"
-        aria-label="成交价格走势"
+        aria-label={formatPrice ? "成交价对应的预测值走势" : "成交价格走势"}
       >
         <defs>
           <linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
@@ -339,7 +349,9 @@ function Plot({ points, mini }: { points: Point[]; mini: boolean }) {
         <>
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="yAxis" style={{ top: 4 + i * 30.5 + "%" }}>
-              {Math.round((high - ((high - low) * i) / 3) / 10)}%
+              {formatPrice
+                ? formatPrice(high - ((high - low) * i) / 3)
+                : Math.round((high - ((high - low) * i) / 3) / 10) + "%"}
             </span>
           ))}
           <span
@@ -353,7 +365,8 @@ function Plot({ points, mini }: { points: Point[]; mini: boolean }) {
                 className="tip"
                 style={{ left: Math.min(82, Math.max(18, X(pick) / 6)) + "%" }}
               >
-                {timeText(points[pick][0]).slice(5)}　{pct(points[pick][1])}
+                {timeText(points[pick][0]).slice(5)}　
+                {(formatPrice ?? pct)(points[pick][1])}
               </div>
             </>
           )}
