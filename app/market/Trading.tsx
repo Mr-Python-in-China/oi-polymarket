@@ -112,9 +112,7 @@ export function OrderPanel({
   const b = m.numeric;
   const [target, setTarget] = useState<string | null>(null);
   const [side, setSide] = useState<Side>("BUY"),
-    [price, setPrice] = useState(
-      String(bestPrice(m.choices[choice], "BUY", book.orders)),
-    ),
+    [price, setPrice] = useState(String(bestPrice(m.choices[choice], "BUY"))),
     [qty, setQty] = useState("1");
   useEffect(() => {
     if (hint) {
@@ -125,7 +123,7 @@ export function OrderPanel({
   }, [hint]);
   useEffect(() => {
     setTarget(null);
-    setPrice(String(bestPrice(m.choices[choice], side, book.orders)));
+    setPrice(String(bestPrice(m.choices[choice], side)));
   }, [choice]);
   const buy = side === "BUY",
     c = m.choices[choice],
@@ -156,7 +154,7 @@ export function OrderPanel({
               onClick={() => {
                 setTarget(null);
                 setSide(s);
-                setPrice(String(bestPrice(m.choices[choice], s, book.orders)));
+                setPrice(String(bestPrice(m.choices[choice], s)));
               }}
             >
               {s === "BUY" ? "买入" : "卖出"}

@@ -245,7 +245,7 @@ describe("funded orders", () => {
     expect(await money(actorId)).toBe(cash - 1800n);
     expect(await count(actorId, choiceId)).toBe(3n);
   });
-  it("rejects overspending, naked selling and self fills", async () => {
+  it("rejects overspending and naked selling but allows funded self fills", async () => {
     const { order, event, choiceId } = await fixture();
     await expect(order("BUY", 1000, 1000000n)).rejects.toThrow(
       "Insufficient balance",
@@ -253,11 +253,27 @@ describe("funded orders", () => {
     await expect(order("SELL", 100, 101n)).rejects.toThrow(
       "Insufficient holdings",
     );
-    await order("SELL", 400, 1n);
+    const before = await money(sellerId);
+    const sell = await order("SELL", 400, 3n);
+    const key = randomUUID();
     const [same] = await prisma.$queryRawTyped(
-      query(sellerId, event.id, choiceId, "BUY", 400, 1n, randomUUID()),
+      query(sellerId, event.id, choiceId, "BUY", 450, 2n, key),
     );
-    expect(same?.status).toBe("OPEN");
+    expect(same?.status).toBe("FILLED");
+    expect(await money(sellerId)).toBe(before);
+    expect(await count(sellerId, choiceId)).toBe(99n);
+    expect(
+      await prisma.order.findUniqueOrThrow({ where: { id: sell.id! } }),
+    ).toMatchObject({ status: "PARTIALLY_FILLED", remainingQuantity: 1n });
+    await prisma.$queryRawTyped(
+      query(sellerId, event.id, choiceId, "BUY", 450, 2n, key),
+    );
+    expect(
+      await prisma.trade.count({ where: { makerOrderId: sell.id! } }),
+    ).toBe(1);
+    await prisma.$executeRaw`SELECT cancel_order(${sellerId},${sell.id})`;
+    expect(await count(sellerId, choiceId)).toBe(100n);
+    expect(await money(sellerId)).toBe(before);
   });
   it("conserves complete sets, including retried merges", async () => {
     const { event, choiceId } = await fixture();
@@ -270,6 +286,36 @@ describe("funded orders", () => {
     await expect(
       prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${-21n},${randomUUID()})`,
     ).rejects.toThrow("Insufficient holdings");
+  });
+  it("self sells follow price and time priority alongside other users", async () => {
+    const { order, event, choiceId } = await fixture();
+    const before = await money(sellerId);
+    const cash = await money(actorId);
+    const ownKey = randomUUID();
+    const [own] = await prisma.$queryRawTyped(
+      query(sellerId, event.id, choiceId, "BUY", 500, 2n, ownKey),
+    );
+    const better = await order("BUY", 600, 1n);
+    const later = await order("BUY", 500, 1n);
+    const sale = await order("SELL", 400, 3n);
+    expect(sale.status).toBe("FILLED");
+    expect(await money(sellerId)).toBe(before + 600n);
+    expect(await count(sellerId, choiceId)).toBe(99n);
+    expect(await money(actorId)).toBe(cash - 1100n);
+    expect(await count(actorId, choiceId)).toBe(1n);
+    expect(
+      await prisma.order.findUniqueOrThrow({ where: { id: later.id! } }),
+    ).toMatchObject({ status: "OPEN", remainingQuantity: 1n });
+    expect(
+      await prisma.trade.findMany({
+        where: { takerOrderId: sale.id! },
+        orderBy: { id: "asc" },
+        select: { makerOrderId: true, quantity: true, price: true },
+      }),
+    ).toEqual([
+      { makerOrderId: better.id, quantity: 1n, price: 600 },
+      { makerOrderId: own!.id, quantity: 2n, price: 500 },
+    ]);
   });
   it("only settles after close, authorizes the administrator and pays winners once", async () => {
     const { order, event, choiceId } = await fixture();

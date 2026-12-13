@@ -1,10 +1,4 @@
-import {
-  openOrder,
-  type Choice,
-  type Side,
-  type Order,
-  type Action,
-} from "./types.ts";
+import { type Choice, type Side, type Action } from "./types.ts";
 
 export function orderMessage(status: string | null) {
   switch (status) {
@@ -21,16 +15,10 @@ export function orderMessage(status: string | null) {
   }
 }
 
-// Subtract only our own remaining size. Another trader at the same price
-// keeps the level executable.
-export function bestPrice(c: Choice, side: Side, orders: Order[]) {
-  const own = new Map<number, number>();
-  for (const o of orders)
-    if (o.choice === c.id && o.side !== side && openOrder(o))
-      own.set(o.price, (own.get(o.price) ?? 0) + o.remaining);
+export function bestPrice(c: Choice, side: Side) {
   let price: number | undefined;
   for (const [s, p, q] of c.levels)
-    if (s !== side && q > (own.get(p) ?? 0)) {
+    if (s !== side && q > 0) {
       if (price === undefined || (side === "BUY" ? p < price : p > price))
         price = p;
     }

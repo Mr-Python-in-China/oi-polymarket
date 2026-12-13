@@ -6,7 +6,7 @@ import {
   savePending,
   bestPrice,
 } from "../../app/market/orders";
-import type { Action, Order, Choice } from "../../app/market/types";
+import type { Action, Choice } from "../../app/market/types";
 
 const order: Action = {
   kind: "order",
@@ -42,7 +42,7 @@ test("lost responses survive refresh, account changes and intervening actions; c
     vi.unstubAllGlobals();
   }
 });
-test("self-only levels are skipped; shared prices and zero bids remain executable", () => {
+test("own levels, shared prices and zero bids remain executable", () => {
   const choice = {
     id: "c",
     price: null,
@@ -52,14 +52,6 @@ test("self-only levels are skipped; shared prices and zero bids remain executabl
       ["BUY", 0, 4],
     ],
   } as Choice;
-  const mine = {
-    choice: "c",
-    side: "SELL",
-    state: "PARTIALLY_FILLED",
-    remaining: 2,
-    price: 300,
-  } as Order;
-  expect(bestPrice(choice, "BUY", [mine])).toBe(500);
-  expect(bestPrice(choice, "BUY", [{ ...mine, remaining: 1 }])).toBe(300);
-  expect(bestPrice(choice, "SELL", [mine])).toBe(0);
+  expect(bestPrice(choice, "BUY")).toBe(300);
+  expect(bestPrice(choice, "SELL")).toBe(0);
 });
