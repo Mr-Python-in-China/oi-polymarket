@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { marketAction } from "~/functions/market";
 import { Brand, Icon } from "~/market/art";
@@ -122,14 +123,14 @@ export default function ManageEventsPage({
       <header className="managementHeader">
         <Brand />
         <nav aria-label="管理导航">
-          <a href="/admin/events">
+          <Link to="/admin/events">
             <Icon name="list" />
             市场管理
-          </a>
-          <a href="/admin/event/create">
+          </Link>
+          <Link to="/admin/event/create">
             <Icon name="plus" />
             创建市场
-          </a>
+          </Link>
           <button type="button" onClick={refresh} disabled={busy}>
             刷新
           </button>
@@ -143,7 +144,7 @@ export default function ManageEventsPage({
           </h1>
         </div>
         {market && !market.hidden && (
-          <a href={"/event/" + market.id}>查看公开页面</a>
+          <Link to={"/event/" + market.id}>查看公开页面</Link>
         )}
       </div>
       {notice && (
@@ -209,10 +210,10 @@ export default function ManageEventsPage({
             {rows.map((item) => {
               const peers = groupFor(book.markets, item);
               return (
-                <a
+                <Link
                   className="managementRow"
                   key={item.id}
-                  href={"/admin/event/" + item.id + "/manage"}
+                  to={"/admin/event/" + item.id + "/manage"}
                 >
                   <div>
                     <strong>{item.family?.title ?? item.title}</strong>
@@ -228,7 +229,7 @@ export default function ManageEventsPage({
                     {timeText(item.deadline)}
                   </span>
                   <Icon name="settings" />
-                </a>
+                </Link>
               );
             })}
             {!rows.length && (

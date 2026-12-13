@@ -6,6 +6,7 @@ import {
   useRef,
   type MouseEvent,
 } from "react";
+import { Link } from "react-router";
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Comparison } from "./Comparison";
@@ -921,10 +922,10 @@ export function MarketApp({
                   ])}
                 />
                 {viewer?.admin && (
-                  <a href="/admin/events">
+                  <Link to="/admin/events">
                     <Icon name="settings" size={18} />
                     管理市场
-                  </a>
+                  </Link>
                 )}
                 {viewer?.admin && (
                   <button className="primary" onClick={() => dialog("create")}>
