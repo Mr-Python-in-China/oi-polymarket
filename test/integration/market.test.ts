@@ -282,7 +282,8 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
   const choice = m.choices[0].id;
   const doIt = (fields: object) =>
     marketAction({ event, key: randomUUID(), ...fields });
-  await doIt({ kind: "set", quantity: 3 });
+  const setKey = randomUUID();
+  await doIt({ kind: "set", quantity: 3, key: setKey });
   await doIt({ kind: "order", choice, side: "SELL", quantity: 3, price: 600 });
   auth.actor = trader;
   await doIt({ kind: "order", choice, side: "BUY", quantity: 2, price: 600 });
@@ -290,11 +291,6 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
   const resolve = (value: number) => doIt({ kind: "resolveValue", value });
   expect((await resolve(480)).error).toBeTruthy();
   auth.actor = admin;
-  expect((await resolve(480)).error).toBeTruthy();
-  await db.event.update({
-    where: { id: BigInt(event!) },
-    data: { lockAt: new Date(0) },
-  });
   expect((await resolve(601)).error).toBeTruthy();
   expect((await doIt({ kind: "settle", choice })).error).toBeTruthy();
   const result = await resolve(480);
@@ -307,6 +303,21 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
   ).toEqual([800, 200]);
   expect((await resolve(480)).book!.viewer!.balance).toBe(19999600);
   expect((await resolve(479)).error).toBeTruthy();
+  expect(
+    (await doIt({ kind: "set", quantity: 3, key: setKey })).error,
+  ).toBeUndefined();
+  expect((await doIt({ kind: "set", quantity: 1 })).error).toBeTruthy();
+  expect(
+    (
+      await doIt({
+        kind: "order",
+        choice,
+        side: "BUY",
+        quantity: 1,
+        price: 400,
+      })
+    ).error,
+  ).toBeTruthy();
   auth.actor = trader;
   const player = (await marketAction()).book!;
   expect(player.viewer!.balance).toBe(20000400);
@@ -358,10 +369,6 @@ test("an independent group creates separate binary books and allows multiple YES
   await expect(
     db.choice.create({ data: { eventId: firstId, title: "extra" } }),
   ).rejects.toThrow(/Expected YES and NO/);
-  await db.event.updateMany({
-    where: { seriesId: id },
-    data: { lockAt: new Date(0) },
-  });
   expect(
     (
       await marketAction({

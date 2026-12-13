@@ -133,7 +133,7 @@ export function OrderPanel({
     n = Number(qty),
     cost = Number(price) * n;
   const insufficient = user && (buy ? cost > user.balance : n > c.held);
-  const closed = book.now >= m.deadline;
+  const closed = settled(m) || book.now >= m.deadline;
   const max = buy
     ? Number(price)
       ? Math.floor((user?.balance ?? 0) / Number(price))
