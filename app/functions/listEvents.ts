@@ -16,6 +16,7 @@ export default async function listEvents(
   if (limits > 64)
     throw new RangeError("limits must be less than or equal to 64");
   const res = await prisma.event.findMany({
+    where: { hidden: false },
     cursor: cursor ? { id: cursor } : undefined,
     skip: cursor ? 1 : 0,
     take: limits + 1,

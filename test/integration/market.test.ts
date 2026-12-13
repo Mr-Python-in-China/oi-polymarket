@@ -5,6 +5,7 @@ import { test, afterAll, expect, vi } from "vitest";
 
 import listEvents from "../../app/functions/listEvents";
 import { marketAction } from "../../app/functions/market";
+import { readBook } from "../../app/market/postgres";
 import { PrismaClient } from "../../prisma/generated/client";
 const auth = vi.hoisted(() => ({
   actor: undefined as undefined | { id: bigint; role: string },
@@ -50,7 +51,7 @@ afterAll(async () => {
   await db.order.deleteMany({ where });
   await db.event.updateMany({
     where: { createById: { in: ids } },
-    data: { winnerId: null, valueResult: null, settledAt: null },
+    data: { hidden: false, winnerId: null, valueResult: null, settledAt: null },
   });
   await db.$transaction([
     db.choice.deleteMany({ where }),
@@ -62,6 +63,202 @@ afterAll(async () => {
 const board = async () =>
   (await marketAction({ kind: "standings" })).standings!;
 const history = async () => (await marketAction({ kind: "history" })).history!;
+test("administrators edit and hide settled markets without changing accounting", async () => {
+  const creator = await make("ADMIN"),
+    manager = await make("ADMIN"),
+    member = await make("USER");
+  for (const structure of ["single", "numeric", "independent"] as const) {
+    auth.actor = creator;
+    const created = await marketAction({
+      kind: "create",
+      structure,
+      key: randomUUID(),
+      title: "Managed market",
+      description: "Original rules",
+      category: "NOI",
+      deadline: Date.now() + 600000,
+      choices: ["First", "Second"],
+      ...(structure === "numeric"
+        ? { bounds: { min: 0, max: 100, unit: "points" } }
+        : {}),
+    });
+    const market = created.book!.markets.find(
+      (item) => item.id === created.created,
+    )!;
+    const group = created.book!.markets.filter(
+      (item) =>
+        item.id === market.id ||
+        (market.family && item.family?.id === market.family.id),
+    );
+    const edit = {
+      kind: "edit",
+      event: market.id,
+      title: " Updated title ",
+      description: " Updated rules ",
+      ...(market.family ? { subject: "Updated subject" } : {}),
+      choices: market.choices.map((choice, index) => ({
+        id: choice.id,
+        title: " Renamed " + index + " ",
+      })),
+    };
+    auth.actor = undefined;
+    expect((await marketAction(edit)).error).toBeTruthy();
+    expect((await marketAction({ kind: "manage" })).error).toBeTruthy();
+    await expect(readBook(true)).rejects.toThrow("Permission denied");
+    auth.actor = member;
+    await expect(readBook(true)).rejects.toThrow("Permission denied");
+    expect((await marketAction(edit)).error).toBeTruthy();
+    expect((await marketAction({ kind: "manage" })).error).toBeTruthy();
+    expect(
+      (
+        await marketAction({
+          kind: "setHidden",
+          event: market.id,
+          hidden: true,
+        })
+      ).error,
+    ).toBeTruthy();
+    auth.actor = manager;
+    expect(
+      (
+        await marketAction({
+          ...edit,
+          choices: [edit.choices[0], edit.choices[0]],
+        })
+      ).error,
+    ).toBeTruthy();
+    expect(
+      (
+        await marketAction({
+          ...edit,
+          choices: edit.choices.map((choice) => ({
+            ...choice,
+            id: "9223372036854775807",
+          })),
+        })
+      ).error,
+    ).toBeTruthy();
+    expect(
+      (await marketAction({ ...edit, deadline: Date.now() })).error,
+    ).toBeTruthy();
+    const saved = await marketAction(edit);
+    expect(saved.committed).toBe(true);
+    expect(
+      saved.book!.markets.find((item) => item.id === market.id),
+    ).toMatchObject({
+      title: market.family
+        ? "Updated title · Updated subject"
+        : "Updated title",
+      description: "Updated rules",
+      deadline: market.deadline,
+      choices: edit.choices.map((choice) => ({
+        id: choice.id,
+        title: choice.title.trim(),
+      })),
+    });
+    for (const peer of group.filter((item) => item.id !== market.id)) {
+      expect(
+        saved.book!.markets.find((item) => item.id === peer.id),
+      ).toMatchObject({
+        family: { title: "Updated title" },
+        description: "Updated rules",
+      });
+      expect(
+        (await marketAction({ ...edit, subject: peer.family!.option })).error,
+      ).toBeTruthy();
+    }
+    const hide = { kind: "setHidden", event: market.id, hidden: true };
+    expect((await marketAction(hide)).error).toBeTruthy();
+    for (const item of group) {
+      expect((await marketAction(hide)).error).toBeTruthy();
+      expect(
+        await db.event.count({
+          where: {
+            id: { in: group.map((row) => BigInt(row.id)) },
+            hidden: true,
+          },
+        }),
+      ).toBe(0);
+      const result = await marketAction(
+        item.numeric
+          ? { kind: "resolveValue", event: item.id, value: 0 }
+          : { kind: "settle", event: item.id, choice: item.choices[0].id },
+      );
+      expect(result.committed).toBe(true);
+    }
+    const before = await db.event.findUniqueOrThrow({
+      where: { id: BigInt(market.id) },
+      include: { choices: true },
+    });
+    const balance = (await marketAction()).book!.viewer!.balance;
+    const standings = await board();
+    const transaction = db.$transaction.bind(db);
+    const refreshFailure = vi
+      .spyOn(db, "$transaction")
+      .mockImplementationOnce(transaction)
+      .mockRejectedValueOnce(new Error("snapshot unavailable"));
+    try {
+      expect(
+        await marketAction({ ...edit, description: "Post settlement rules" }),
+      ).toMatchObject({ committed: true, message: "市场文字已保存" });
+    } finally {
+      refreshFailure.mockRestore();
+    }
+    expect(
+      (await db.event.findUniqueOrThrow({ where: { id: before.id } }))
+        .description,
+    ).toBe("Post settlement rules");
+    const hidden = await marketAction(hide);
+    expect(hidden.committed).toBe(true);
+    for (const item of group)
+      expect(
+        hidden.book!.markets.find((row) => row.id === item.id)?.hidden,
+      ).toBe(true);
+    expect((await marketAction(hide)).committed).toBe(true);
+    expect(
+      (await marketAction({ kind: "manage" })).book!.markets.some(
+        (item) => item.id === market.id,
+      ),
+    ).toBe(true);
+    for (const actor of [undefined, member, manager]) {
+      auth.actor = actor;
+      expect(
+        (await marketAction()).book!.markets.some(
+          (item) => item.id === market.id,
+        ),
+      ).toBe(false);
+      expect(
+        (await listEvents(undefined)).events.some(
+          (item) => String(item.id) === market.id,
+        ),
+      ).toBe(false);
+    }
+    expect((await marketAction()).book!.viewer!.balance).toBe(balance);
+    expect(await board()).toEqual(standings);
+    expect(
+      await db.event.findUniqueOrThrow({ where: { id: BigInt(market.id) } }),
+    ).toMatchObject({
+      winnerId: before.winnerId,
+      valueResult: before.valueResult,
+      settledAt: before.settledAt,
+      lockAt: before.lockAt,
+    });
+    expect(
+      (
+        await marketAction({
+          kind: "setHidden",
+          event: market.id,
+          hidden: false,
+        })
+      ).committed,
+    ).toBe(true);
+    expect(
+      (await marketAction()).book!.markets.find((item) => item.id === market.id)
+        ?.hidden,
+    ).toBe(false);
+  }
+  auth.actor = undefined;
+});
 test("market transport uses real PostgreSQL for quotes, wallet, access and settlement", async () => {
   const admin = await make("ADMIN"),
     member = await make("USER");
