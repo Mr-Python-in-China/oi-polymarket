@@ -1,0 +1,174 @@
+.oi.management {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.managementHeader,
+.managementHeader nav,
+.managementHeading,
+.managementSummary,
+.managementActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.managementHeader,
+.managementHeading {
+  justify-content: space-between;
+}
+.managementHeader nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.managementHeading {
+  margin: 32px 0 24px;
+}
+.managementHeading h1 {
+  font-size: 28px;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.managementMeta {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0;
+}
+.managementFilters {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 16px;
+  padding: 20px 0;
+  border-block: 1px solid var(--line);
+}
+.management label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.management input,
+.management textarea,
+.management select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.management textarea {
+  resize: vertical;
+}
+.managementList {
+  border-top: 1px solid var(--line);
+}
+.managementRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 60px 145px 20px;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.managementRow:hover {
+  background: var(--soft);
+}
+.managementRow strong {
+  overflow-wrap: anywhere;
+}
+.managementEmpty {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--muted);
+}
+.managementSummary {
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.managementSummary button {
+  margin-left: auto;
+}
+.managementEditor {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--line);
+}
+.managementEditor h2 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.managementEditor fieldset {
+  display: grid;
+  gap: 18px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.managementChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.managementActions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.managementSettlement {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  margin-top: 24px;
+}
+.managementSettlement h3,
+.managementSettlement p {
+  margin: 0;
+}
+.managementSettlement button {
+  justify-self: start;
+}
+.managementNotice {
+  color: var(--green);
+  padding: 12px 0;
+}
+@media (max-width: 700px) {
+  .oi.management {
+    padding: 16px;
+  }
+  .managementHeader {
+    align-items: flex-start;
+  }
+  .managementHeader nav {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .managementHeading h1 {
+    font-size: 24px;
+  }
+  .managementFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .managementRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .managementRow > div {
+    grid-column: 1 / -1;
+  }
+  .managementRow > svg {
+    display: none;
+  }
+  .managementChoices {
+    grid-template-columns: 1fr;
+  }
+  .managementSummary button {
+    margin-left: 0;
+  }
+}

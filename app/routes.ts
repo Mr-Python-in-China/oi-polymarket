@@ -14,6 +14,8 @@ export default [
   route("/event/:eventId", "routes/event.tsx"),
   ...prefix("/admin", [
     layout("routes/admin/layout.tsx", [
+      route("/events", "routes/admin/events.tsx"),
+      route("/event/:eventId/manage", "routes/admin/event/manage.tsx"),
       route("/event/create", "routes/admin/event/create.tsx"),
     ]),
   ]),

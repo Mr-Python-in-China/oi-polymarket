@@ -921,6 +921,12 @@ export function MarketApp({
                   ])}
                 />
                 {viewer?.admin && (
+                  <a href="/admin/events">
+                    <Icon name="settings" size={18} />
+                    管理市场
+                  </a>
+                )}
+                {viewer?.admin && (
                   <button className="primary" onClick={() => dialog("create")}>
                     <Icon name="plus" size={18} />
                     创建市场
