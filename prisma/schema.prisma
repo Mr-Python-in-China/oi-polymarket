@@ -56,6 +56,7 @@ model Event {
   category        String             @default("其他")
   winnerId        BigInt?
   settledAt       DateTime?
+  hidden          Boolean            @default(false)
   winner          Choice?            @relation("Winner", fields: [winnerId, id], references: [id, eventId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
   choices         Choice[]
   orders          Order[]
