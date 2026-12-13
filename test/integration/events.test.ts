@@ -76,6 +76,7 @@ describe("event persistence", () => {
           expect(created[0]).toMatchObject({
             title: `${prefix}-third`,
             lockAt: new Date("2030-01-01T00:00:00Z"),
+            hidden: false,
           });
           const first = await listEvents(undefined, 2);
           expect(first.events.map((event) => event.id)).toEqual(
@@ -88,6 +89,68 @@ describe("event persistence", () => {
           ]);
           const next = await listEvents(first.events[1]!.id, 1);
           expect(next.events[0]?.id).toBe(created[2]?.id);
+          const ordinary = created[0]!;
+          await database.$executeRawUnsafe("SAVEPOINT visibility_check");
+          await expect(
+            database.event.update({
+              where: { id: ordinary.id },
+              data: { hidden: true },
+            }),
+          ).rejects.toThrow("hidden_requires_settlement");
+          await database.$executeRawUnsafe(
+            "ROLLBACK TO SAVEPOINT visibility_check",
+          );
+          const winner = await database.choice.findFirstOrThrow({
+            where: { eventId: ordinary.id },
+          });
+          const hidden = await database.event.update({
+            where: { id: ordinary.id },
+            data: { winnerId: winner.id, settledAt: new Date(), hidden: true },
+          });
+          expect(hidden.hidden).toBe(true);
+          const restored = await database.event.update({
+            where: { id: ordinary.id },
+            data: { hidden: false },
+          });
+          expect(restored.hidden).toBe(false);
+          expect(restored.winnerId).toBe(winner.id);
+          expect(restored.settledAt).toEqual(hidden.settledAt);
+          const numeric = await database.event.create({
+            data: {
+              title: `${prefix}-numeric`,
+              description: "Numeric visibility fixture",
+              lockAt: new Date("2030-01-01T00:00:00Z"),
+              createById: actor.id,
+              valueMin: 0,
+              valueMax: 100,
+              valueUnit: "points",
+              choices: {
+                create: [
+                  { title: "High", role: "HIGH" },
+                  { title: "Low", role: "LOW" },
+                ],
+              },
+            },
+          });
+          expect(numeric.hidden).toBe(false);
+          await database.$executeRawUnsafe(
+            "SAVEPOINT numeric_visibility_check",
+          );
+          await expect(
+            database.event.update({
+              where: { id: numeric.id },
+              data: { hidden: true },
+            }),
+          ).rejects.toThrow("hidden_requires_settlement");
+          await database.$executeRawUnsafe(
+            "ROLLBACK TO SAVEPOINT numeric_visibility_check",
+          );
+          expect(
+            await database.event.update({
+              where: { id: numeric.id },
+              data: { valueResult: 0, settledAt: new Date(), hidden: true },
+            }),
+          ).toMatchObject({ hidden: true, valueResult: 0, winnerId: null });
           const count = await database.event.count();
           context.actor = undefined;
           await expect(createEvent({})).rejects.toThrow("Permission denied");
