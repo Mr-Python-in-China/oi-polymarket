@@ -30,6 +30,7 @@ export interface Market {
   choices: Choice[];
   volume: number;
   sample?: boolean;
+  settledAt: Date | null;
 }
 export interface Order {
   id: string;

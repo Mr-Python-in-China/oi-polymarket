@@ -163,6 +163,7 @@ export async function readBook(includeHidden = false): Promise<Book> {
               levels: grouped.get(c.id) ?? [],
             };
           }),
+          settledAt: e.settledAt,
         };
       });
       const user = actor
