@@ -330,6 +330,7 @@ function EventEditor({
   const [winner, setWinner] = useState(market.choices[0]?.id ?? "");
   const [revision, setRevision] = useState(0);
   const numeric = market.numeric;
+  const fixedChoices = Boolean(numeric || market.family);
   const valid =
     numeric &&
     value.trim() !== "" &&
@@ -353,7 +354,9 @@ function EventEditor({
             ...(market.family ? { subject: String(data.get("subject")) } : {}),
             choices: market.choices.map((choice) => ({
               id: choice.id,
-              title: String(data.get("choice-" + choice.id)),
+              title: fixedChoices
+                ? choice.title
+                : String(data.get("choice-" + choice.id)),
             })),
           });
           if (saved) setRevision((current) => current + 1);
@@ -399,6 +402,7 @@ function EventEditor({
                   defaultValue={choice.title}
                   required
                   maxLength={60}
+                  readOnly={fixedChoices}
                 />
               </label>
             ))}

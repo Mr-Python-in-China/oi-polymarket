@@ -167,6 +167,15 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
             )
           )
             throw new Error("Invalid market edit");
+          if (
+            (event.seriesId || event.valueMin !== null) &&
+            c.choices.some(
+              (choice) =>
+                choice.title !==
+                event.choices.find((stored) => stored.id === choice.id)!.title,
+            )
+          )
+            throw new Error("Choice names cannot be edited");
           if (event.seriesId) {
             if (
               await tx.event.count({
