@@ -89,7 +89,7 @@ export async function readBook(includeHidden = false): Promise<Book> {
             select: { enabled: true },
           },
           choices: {
-            orderBy: [{ role: "asc" }, { id: "asc" }],
+            orderBy: { id: "asc" },
             include: { positions: { where: { userId: who } } },
           },
         },
@@ -151,6 +151,7 @@ export async function readBook(includeHidden = false): Promise<Book> {
             return {
               id: String(c.id),
               title: c.title,
+              role: c.role,
               price: paid
                 ? paid[c.role === "HIGH" ? 0 : 1]
                 : e.winnerId

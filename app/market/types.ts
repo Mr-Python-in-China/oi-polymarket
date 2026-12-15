@@ -4,6 +4,7 @@ export type Level = [Side, number, number];
 export interface Choice {
   id: string;
   title: string;
+  role?: "NORMAL" | "HIGH" | "LOW" | "YES" | "NO";
   price: number | null;
   history: Point[];
   held: number;
