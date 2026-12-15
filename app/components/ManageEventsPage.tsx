@@ -341,12 +341,7 @@ function EventEditor({
     <section className="managementEditor">
       <h2>{market.family?.option ?? "市场文字"}</h2>
       <form
-        key={JSON.stringify([
-          market.title,
-          market.description,
-          market.choices.map((choice) => choice.title),
-          revision,
-        ])}
+        key={revision}
         onSubmit={async (event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
