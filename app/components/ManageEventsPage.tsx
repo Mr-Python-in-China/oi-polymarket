@@ -458,8 +458,19 @@ function EventEditor({
             )}
             {paid && (
               <p className="managementMeta">
-                每份兑付：{market.choices[0].title} {paid[0]} ·{" "}
-                {market.choices[1].title} {paid[1]} 金牌
+                每份兑付：
+                {(["HIGH", "LOW"] as const).map((role, index) => {
+                  const choice = market.choices.find(
+                    (item) => item.role === role,
+                  );
+                  return choice ? (
+                    <span key={role}>
+                      {index ? " · " : ""}
+                      {choice.title} {paid[index]}
+                    </span>
+                  ) : null;
+                })}{" "}
+                金牌
               </p>
             )}
             <button
