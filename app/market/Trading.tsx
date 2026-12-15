@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 
 import { Badge, Coin, Icon } from "./art";
 import { DateField } from "./Calendar";
@@ -474,11 +475,14 @@ export function Orders({
           return (
             <div key={o.id} className="order">
               <div className="grow">
-                {!current && (
-                  <a href={"/event/" + o.event}>
-                    <strong>{m?.title}</strong>
-                  </a>
-                )}
+                {!current &&
+                  (m ? (
+                    <Link to={"/event/" + o.event}>
+                      <strong>{m.title}</strong>
+                    </Link>
+                  ) : (
+                    <strong>已失效的市场 #{o.event}</strong>
+                  ))}
                 <div>
                   <b className={o.side === "BUY" ? "green" : "red"}>
                     {o.side === "BUY" ? "买入" : "卖出"} {c?.title}
