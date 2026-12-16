@@ -4,6 +4,7 @@ export type Level = [Side, number, number];
 export interface Choice {
   id: string;
   title: string;
+  role?: "NORMAL" | "HIGH" | "LOW" | "YES" | "NO";
   price: number | null;
   history: Point[];
   held: number;
@@ -16,6 +17,7 @@ export interface Bounds {
 }
 export type Structure = "single" | "numeric" | "independent";
 export interface Market {
+  hidden?: boolean;
   numeric?: Bounds & { result: number | null };
   family?: { id: string; title: string; option: string };
   id: string;
@@ -29,6 +31,7 @@ export interface Market {
   choices: Choice[];
   volume: number;
   sample?: boolean;
+  settledAt: Date | null;
 }
 export interface Order {
   id: string;
@@ -72,10 +75,20 @@ export const categories = [
   "其他",
 ];
 export type Query =
+  | { kind: "manage" }
   | { kind: "standings" }
   | { kind: "history"; event?: string; before?: string }
   | { kind: "receipt"; key: string };
 export type Action = (
+  | {
+      kind: "edit";
+      event: string;
+      title: string;
+      description: string;
+      subject?: string;
+      choices: { id: string; title: string }[];
+    }
+  | { kind: "setHidden"; event: string; hidden: boolean }
   | {
       kind: "order";
       event: string;

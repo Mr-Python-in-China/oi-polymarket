@@ -9,6 +9,7 @@ DECLARE
   maker "Order"%ROWTYPE;
   matched_quantity BIGINT;
   deadline TIMESTAMP(3);
+  resolved TIMESTAMP(3);
   accepted TIMESTAMP(3);
   buyer BIGINT; seller BIGINT;
 BEGIN
@@ -28,13 +29,13 @@ BEGIN
     RETURN NEXT incoming;
     RETURN;
   END IF;
-  SELECT event."lockAt" INTO deadline FROM "Event" event
+  SELECT event."lockAt", event."settledAt" INTO deadline, resolved FROM "Event" event
     JOIN "Choice" choice ON choice."eventId" = event.id
-    WHERE event.id = event_id AND choice.id = choice_id AND event."settledAt" IS NULL FOR SHARE OF event, choice;
+    WHERE event.id = event_id AND choice.id = choice_id FOR SHARE OF event, choice;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Choice does not belong to event' USING ERRCODE = '22023';
   END IF;
-  IF deadline <= accepted THEN
+  IF resolved IS NOT NULL OR deadline <= accepted THEN
     RAISE EXCEPTION 'Event is closed' USING ERRCODE = '22023';
   END IF;
   PERFORM 1 FROM "User" WHERE id IN (

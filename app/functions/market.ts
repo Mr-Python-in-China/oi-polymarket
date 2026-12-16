@@ -18,6 +18,28 @@ const id = z
 const key = z.string().trim().min(1).max(128);
 const amount = z.number().int().positive().max(1000000);
 const command = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("manage") }),
+  z.strictObject({
+    kind: z.literal("edit"),
+    event: id,
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().min(1).max(2000),
+    subject: z.string().trim().min(1).max(60).optional(),
+    choices: z
+      .array(z.strictObject({ id, title: z.string().trim().min(1).max(60) }))
+      .min(2)
+      .max(16)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.id)).size === items.length &&
+          new Set(items.map((item) => item.title)).size === items.length,
+      ),
+  }),
+  z.strictObject({
+    kind: z.literal("setHidden"),
+    event: id,
+    hidden: z.boolean(),
+  }),
   z.object({ kind: z.literal("receipt"), key }),
   z.object({ kind: z.literal("standings") }),
   z.object({
@@ -84,6 +106,10 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   const parsed = command.safeParse(raw);
   if (!parsed.success) return { error: "请检查选项、价格和数量，选项不能重复" };
   const c = parsed.data;
+  if (c.kind === "manage") {
+    if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
+    return { book: await readBook(true) };
+  }
   if (c.kind === "standings")
     return { standings: await readStandings(user.id) };
   if (c.kind === "history") return readHistory(user.id, c.event, c.before);
@@ -110,6 +136,90 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
     message = "操作成功";
   try {
     switch (c.kind) {
+      case "edit":
+      case "setHidden": {
+        if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
+        await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(9212026)`;
+          const event = await tx.event.findUnique({
+            where: { id: c.event },
+            include: { choices: true },
+          });
+          if (!event) throw new Error("Market not found");
+          const where = event.seriesId
+            ? { seriesId: event.seriesId }
+            : { id: event.id };
+          if (c.kind === "setHidden") {
+            if (
+              c.hidden &&
+              (await tx.event.count({ where: { ...where, settledAt: null } }))
+            )
+              throw new Error("Settlement required");
+            await tx.event.updateMany({ where, data: { hidden: c.hidden } });
+            return;
+          }
+          if (
+            !!event.seriesId !== (c.subject !== undefined) ||
+            c.choices.length !== event.choices.length ||
+            c.choices.some(
+              (choice) =>
+                !event.choices.some((stored) => stored.id === choice.id),
+            )
+          )
+            throw new Error("Invalid market edit");
+          if (
+            (event.seriesId || event.valueMin !== null) &&
+            c.choices.some(
+              (choice) =>
+                choice.title !==
+                event.choices.find((stored) => stored.id === choice.id)!.title,
+            )
+          )
+            throw new Error("Choice names cannot be edited");
+          if (event.seriesId) {
+            if (
+              await tx.event.count({
+                where: {
+                  seriesId: event.seriesId,
+                  subject: c.subject,
+                  id: { not: event.id },
+                },
+              })
+            )
+              throw new Error("Duplicate subject");
+            const peers = await tx.event.findMany({ where });
+            for (const peer of peers) {
+              const subject = peer.id === event.id ? c.subject! : peer.subject!;
+              await tx.event.update({
+                where: { id: peer.id },
+                data: {
+                  seriesTitle: c.title,
+                  description: c.description,
+                  subject,
+                  title: c.title + " · " + subject,
+                },
+              });
+            }
+          } else {
+            await tx.event.update({
+              where: { id: event.id },
+              data: { title: c.title, description: c.description },
+            });
+          }
+          for (const choice of c.choices)
+            await tx.choice.update({
+              where: { id: choice.id },
+              data: { title: choice.title },
+            });
+        });
+        message =
+          c.kind === "edit"
+            ? "市场文字已保存"
+            : c.hidden
+              ? "市场已隐藏"
+              : "市场已恢复显示";
+        break;
+      }
       case "order": {
         const order = await submitOrder({
           eventId: c.event,
@@ -234,6 +344,10 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   } catch (e) {
     const msg = String(e);
     const errors: Record<string, string> = {
+      "Market not found": "找不到市场",
+      "Settlement required": "仅全部结算后才可隐藏市场",
+      "Invalid market edit": "请检查市场类型及选项归属",
+      "Duplicate subject": "同组判断项标题不能重复",
       "Insufficient balance": "可用金牌不足",
       "Insufficient holdings": "可用持仓不足",
       closed: "已截止，无法下单",
@@ -253,7 +367,12 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   // The write is committed. Failure to fetch a new snapshot must never be
   // reported as a failed order or trigger a second write.
   try {
-    return { book: await readBook(), created, message, committed: true };
+    return {
+      book: await readBook(c.kind === "edit" || c.kind === "setHidden"),
+      created,
+      message,
+      committed: true,
+    };
   } catch {
     return { created, message, committed: true };
   }

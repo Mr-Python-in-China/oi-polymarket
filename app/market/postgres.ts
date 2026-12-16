@@ -71,14 +71,17 @@ export async function readHistory(
   });
   return { history: rows.slice(0, 50).map(orderRow), more: rows.length > 50 };
 }
-export async function readBook(): Promise<Book> {
+export async function readBook(includeHidden = false): Promise<Book> {
   const actor = await getUser();
+  if (includeHidden && actor?.role !== "ADMIN")
+    throw new Error("Permission denied");
   const who = actor?.id ?? 0n;
   // Expiry is committed independently, before the repeatable-read snapshot.
   await prisma.$executeRaw`SELECT expire_exam_orders()`;
   return prisma.$transaction(
     async (tx) => {
       const items = await tx.event.findMany({
+        where: includeHidden ? undefined : { hidden: false },
         orderBy: { id: "desc" },
         include: {
           examPreferences: {
@@ -86,7 +89,7 @@ export async function readBook(): Promise<Book> {
             select: { enabled: true },
           },
           choices: {
-            orderBy: [{ role: "asc" }, { id: "asc" }],
+            orderBy: { id: "asc" },
             include: { positions: { where: { userId: who } } },
           },
         },
@@ -131,6 +134,7 @@ export async function readBook(): Promise<Book> {
               ? { id: e.seriesId, title: e.seriesTitle, option: e.subject }
               : undefined,
           id: String(e.id),
+          hidden: e.hidden,
           title: e.title,
           description: e.description,
           category: e.category,
@@ -147,6 +151,7 @@ export async function readBook(): Promise<Book> {
             return {
               id: String(c.id),
               title: c.title,
+              role: c.role,
               price: paid
                 ? paid[c.role === "HIGH" ? 0 : 1]
                 : e.winnerId
@@ -159,6 +164,7 @@ export async function readBook(): Promise<Book> {
               levels: grouped.get(c.id) ?? [],
             };
           }),
+          settledAt: e.settledAt,
         };
       });
       const user = actor

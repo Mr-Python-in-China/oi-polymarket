@@ -317,23 +317,19 @@ describe("funded orders", () => {
       { makerOrderId: own!.id, quantity: 2n, price: 500 },
     ]);
   });
-  it("only settles after close, authorizes the administrator and pays winners once", async () => {
+  it("settles before close, authorizes the administrator and pays winners once", async () => {
     const { order, event, choiceId } = await fixture();
     const before = await money(actorId);
     const resolve = () =>
       prisma.$executeRaw`SELECT settle_event(${actorId},${event.id},${choiceId})`;
     await order("SELL", 200, 4n);
     await order("BUY", 220, 3n);
-    await order("BUY", 100, 5n);
+    const pendingKey = randomUUID();
+    const pending = await order("BUY", 100, 5n, pendingKey);
     await expect(resolve()).rejects.toThrow("Permission denied");
     await prisma.user.update({
       where: { id: actorId },
       data: { role: "ADMIN" },
-    });
-    await expect(resolve()).rejects.toThrow("Still open");
-    await prisma.event.update({
-      where: { id: event.id },
-      data: { lockAt: new Date(0) },
     });
     await Promise.all([resolve(), resolve()]);
     expect(await money(actorId)).toBe(before - 600n + 3000n);
@@ -343,5 +339,14 @@ describe("funded orders", () => {
         where: { eventId: event.id, status: "CANCELLED" },
       }),
     ).toBe(2);
+    expect((await order("BUY", 100, 5n, pendingKey)).id).toBe(pending.id);
+    await expect(order("BUY", 100, 1n)).rejects.toThrow("Event is closed");
+    await expect(
+      prisma.$executeRaw`SELECT exchange_set(${actorId},${event.id},${1n},${randomUUID()})`,
+    ).rejects.toThrow("Event is closed");
+    expect(
+      (await prisma.event.findUniqueOrThrow({ where: { id: event.id } }))
+        .lockAt,
+    ).toEqual(event.lockAt);
   });
 });

@@ -44,8 +44,7 @@ export function implied(b: Bounds, price: number, index = 0) {
     (toCents(b.min) * 1000 + (toCents(b.max) - toCents(b.min)) * high) / 100000
   );
 }
-export const settled = (m: Market) =>
-  m.winner !== null || m.numeric?.result != null;
+export const settled = (m: Market) => m.settledAt !== null;
 export function marketValue(m: Market, index = 0) {
   const p = m.choices[index]?.price;
   const b = m.numeric;

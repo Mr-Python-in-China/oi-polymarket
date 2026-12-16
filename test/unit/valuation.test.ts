@@ -12,6 +12,7 @@ function market(prices: (number | null)[], held: number[]): Market {
     deadline: 1,
     volume: 0,
     winner: null,
+    settledAt: null,
     choices: prices.map((price, i) => ({
       id: String(i),
       title: String(i),
@@ -64,7 +65,9 @@ test("partial fills include only unused collateral, never closed orders or settl
     100,
   );
   expect(result).toMatchObject({ positions: 3000, frozen: 440, assets: 3540 });
-  expect(wallet([{ ...m, winner: "0" }], [], 2000).assets).toBe(2000);
+  expect(
+    wallet([{ ...m, winner: "0", settledAt: new Date(1) }], [], 2000).assets,
+  ).toBe(2000);
 });
 test("ties use competition ranking; returns compare different starts and skip unavailable baselines", () => {
   const rows = [
