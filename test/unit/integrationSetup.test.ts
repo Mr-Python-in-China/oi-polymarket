@@ -24,17 +24,19 @@ it("rejects missing test configuration before migration", () => {
 it("rejects the same database even with different credentials", () => {
   vi.stubEnv("DATABASE_URL", "postgresql://dev:password@db/app");
   vi.stubEnv("TEST_DATABASE_URL", "postgresql://test:password@db:5432/app");
-  expect(setup).toThrow("Test and development databases must be different");
+  expect(setup).toThrow(
+    "Test and development database names must be different",
+  );
   expect(execFileSync).not.toHaveBeenCalled();
 });
 
-it("migrates only the explicit test database", () => {
+it("resets only the explicit test database", () => {
   vi.stubEnv("DATABASE_URL", "postgresql://dev:password@db/app");
   vi.stubEnv("TEST_DATABASE_URL", "postgresql://test:password@test-db/tests");
   setup();
   expect(execFileSync).toHaveBeenCalledWith(
     "pnpm",
-    ["exec", "prisma", "migrate", "deploy"],
+    ["exec", "prisma", "migrate", "reset", "--force"],
     expect.objectContaining({
       env: expect.objectContaining({
         DATABASE_URL: process.env.TEST_DATABASE_URL,

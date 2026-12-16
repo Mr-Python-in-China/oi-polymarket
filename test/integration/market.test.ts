@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { PrismaPg } from "@prisma/adapter-pg";
-import { test, afterAll, expect, vi } from "vitest";
+import { test, afterAll, beforeEach, expect, vi } from "vitest";
 
 import listEvents from "../../app/functions/listEvents";
 import { marketAction } from "../../app/functions/market";
@@ -10,6 +10,9 @@ import { PrismaClient } from "../../prisma/generated/client";
 const auth = vi.hoisted(() => ({
   actor: undefined as undefined | { id: bigint; role: string },
 }));
+beforeEach(() => {
+  auth.actor = undefined;
+});
 vi.mock("~/utils/getUser", () => ({ getUser: async () => auth.actor }));
 vi.mock("~/db", () => ({
   get default() {
@@ -141,7 +144,16 @@ test("administrators edit and hide settled markets without changing accounting",
     expect(
       (await marketAction({ ...edit, deadline: Date.now() })).error,
     ).toBeTruthy();
-    const saved = await marketAction(edit);
+    const editable = structure === "single";
+    const renamed = await marketAction(edit);
+    expect(Boolean(renamed.error)).toBe(!editable);
+    const validEdit = editable
+      ? edit
+      : {
+          ...edit,
+          choices: market.choices.map(({ id, title }) => ({ id, title })),
+        };
+    const saved = editable ? renamed : await marketAction(validEdit);
     expect(saved.committed).toBe(true);
     expect(
       saved.book!.markets.find((item) => item.id === market.id),
@@ -151,7 +163,7 @@ test("administrators edit and hide settled markets without changing accounting",
         : "Updated title",
       description: "Updated rules",
       deadline: market.deadline,
-      choices: edit.choices.map((choice) => ({
+      choices: validEdit.choices.map((choice) => ({
         id: choice.id,
         title: choice.title.trim(),
       })),
@@ -164,7 +176,8 @@ test("administrators edit and hide settled markets without changing accounting",
         description: "Updated rules",
       });
       expect(
-        (await marketAction({ ...edit, subject: peer.family!.option })).error,
+        (await marketAction({ ...validEdit, subject: peer.family!.option }))
+          .error,
       ).toBeTruthy();
     }
     const hide = { kind: "setHidden", event: market.id, hidden: true };
@@ -199,7 +212,10 @@ test("administrators edit and hide settled markets without changing accounting",
       .mockRejectedValueOnce(new Error("snapshot unavailable"));
     try {
       expect(
-        await marketAction({ ...edit, description: "Post settlement rules" }),
+        await marketAction({
+          ...validEdit,
+          description: "Post settlement rules",
+        }),
       ).toMatchObject({ committed: true, message: "市场文字已保存" });
     } finally {
       refreshFailure.mockRestore();
@@ -802,9 +818,11 @@ test("numeric roles are validated at commit and pay the correct direction with r
   const book = (
     await marketAction({ kind: "set", ...action, key: randomUUID() })
   ).book!;
-  expect(book.markets.find((m) => m.id === action.event)!.choices[0].id).toBe(
-    action.choice,
-  );
+  expect(
+    book.markets
+      .find((market) => market.id === action.event)!
+      .choices.find((choice) => choice.role === "HIGH")?.id,
+  ).toBe(action.choice);
   await marketAction({
     kind: "order",
     ...action,

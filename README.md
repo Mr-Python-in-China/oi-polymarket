@@ -7,7 +7,7 @@
 项目使用 `.nvmrc` 中的 Node.js 版本和 `package.json` 固定的 pnpm 版本。先创建两个不同的 PostgreSQL 18 数据库。已有环境升级前先阅读下面的迁移说明。
 
 1. 将 `.env.example` 复制为 `.env`。填写 `DATABASE_URL` 和高强度随机 `SESSION_SECRET`，例如使用 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` 在自己电脑上生成。不要把密钥写入源码。
-2. 测试时在运行命令的环境中导出 `TEST_DATABASE_URL`，指向闲置的专用测试库。开发容器通过 Compose 提供两个数据库地址。
+2. 测试时在运行命令的环境中导出 `TEST_DATABASE_URL`，指向可丢弃的专用 PostgreSQL 测试库。每次集成测试都会重置该库并重跑迁移，勿与开发环境或其他并行测试共用。开发容器通过 Compose 提供两个数据库地址。
 3. 在项目根目录按顺序执行以下命令。
 
 ```sh
