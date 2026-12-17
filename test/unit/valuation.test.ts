@@ -1,7 +1,8 @@
 import { test, expect } from "vitest";
 
-import type { Market, Order } from "../../app/market/types";
-import { rank, score, wallet } from "../../app/market/valuation";
+import type { Market, Order } from "../../app/market/contracts/book";
+import { rank, score } from "../../app/market/domain/standings";
+import { wallet } from "../../app/market/domain/valuation";
 
 function market(prices: (number | null)[], held: number[]): Market {
   return {

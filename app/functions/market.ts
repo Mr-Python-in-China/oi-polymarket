@@ -2,10 +2,11 @@
 import { z } from "zod";
 
 import prisma from "~/db";
-import { validBounds, validValue, toCents } from "~/market/contracts";
-import { orderMessage } from "~/market/orders";
+import type { ResponseData } from "~/market/contracts/market";
+import { categories } from "~/market/domain/markets";
+import { validBounds, validValue, toCents } from "~/market/domain/numeric";
 import { readBook, readStandings, readHistory } from "~/market/postgres";
-import { type ResponseData, categories } from "~/market/types";
+import { orderMessage } from "~/market/server/messages";
 import { getUser } from "~/utils/getUser";
 
 import submitOrder from "./submitOrder";

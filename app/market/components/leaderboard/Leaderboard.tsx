@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { type Book, type Execute, number, timeText } from "~/market/types";
-import { type Metric, rank } from "~/market/valuation";
+import type { Book } from "~/market/contracts/book";
+import type { Execute } from "~/market/contracts/market";
+import { type Metric, rank } from "~/market/domain/standings";
 
 import { Coin, Icon } from "../shared/art";
+import { number, timeText } from "../shared/format";
 
 const pageSize = 25;
 const labels = { cash: "金牌余额", profit: "已结算盈利", rate: "收益率" };

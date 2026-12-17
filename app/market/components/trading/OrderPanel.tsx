@@ -1,19 +1,18 @@
 import { useEffect, useState } from "react";
 
+import type { Market, Side } from "~/market/contracts/book";
+import { settled } from "~/market/domain/markets";
 import {
-  settled,
   implied,
-  marketValue,
-  quoteText,
   payout,
   validQuote,
   quotePrice,
-} from "~/market/contracts";
-import { bestPrice } from "~/market/orders";
-import { type Market, type Side, number } from "~/market/types";
+} from "~/market/domain/numeric";
+import { bestPrice } from "~/market/domain/orders";
 
 import { Coin } from "../shared/art";
 import { MarketForm, Stepper } from "../shared/Fields";
+import { marketValue, quoteText, number } from "../shared/format";
 import { type TradingProps } from "./controls";
 import { ExamControl } from "./ExamControl";
 

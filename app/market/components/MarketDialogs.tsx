@@ -1,9 +1,10 @@
-import { type Book, type Choice, type Market, number } from "~/market/types";
+import type { Book, Choice, Market } from "~/market/contracts/book";
 
 import { type MarketNavigation } from "./hooks/useMarketNavigation";
 import { CreateForm } from "./management/CreateForm";
 import { ResolveValue } from "./management/ResolveValue";
 import { MarketForm, Pick, Stepper } from "./shared/Fields";
+import { number } from "./shared/format";
 import { Sheet } from "./shared/Surface";
 import { type TradingActions } from "./trading/controls";
 

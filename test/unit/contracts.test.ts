@@ -1,13 +1,13 @@
 import { test, expect } from "vitest";
 
+import { marketValue } from "../../app/market/components/shared/format";
+import type { Market } from "../../app/market/contracts/book";
 import {
   payout,
   implied,
   validBounds,
   quotePrice,
-  marketValue,
-} from "../../app/market/contracts";
-import type { Market } from "../../app/market/types";
+} from "../../app/market/domain/numeric";
 test("linear settlement rounds once and conserves the full set", () => {
   const b = { min: 0, max: 600, unit: "分" };
   expect(payout(b, 0)).toEqual([0, 1000]);

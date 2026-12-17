@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent, type RefObject } from "react";
 
-import type { Book, Side } from "~/market/types";
+import type { Book, Side } from "~/market/contracts/book";
 
 function readView(book: Book, search: string, eventId?: string) {
   const p = new URLSearchParams(search);

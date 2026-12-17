@@ -1,5 +1,5 @@
-import { pendingLabel } from "~/market/orders";
-import { type Book, type Execute } from "~/market/types";
+import type { Book } from "~/market/contracts/book";
+import type { Execute } from "~/market/contracts/market";
 
 import { MarketDetail } from "./detail/MarketDetail";
 import { MarketList } from "./home/MarketList";
@@ -12,6 +12,7 @@ import { MarketDialogs } from "./MarketDialogs";
 import { Icon } from "./shared/art";
 import { MarketHeader } from "./shared/MarketHeader";
 import { PageChrome } from "./shared/Surface";
+import { pendingLabel } from "./trading/pending";
 import { Portfolio } from "./trading/Portfolio";
 
 export function MarketApp({

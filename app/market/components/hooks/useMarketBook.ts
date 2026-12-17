@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useRef, useState } from "react";
 
-import type { Book, Execute } from "~/market/types";
+import type { Book } from "~/market/contracts/book";
+import type { Execute } from "~/market/contracts/market";
 
 export type MarketFeed = ReturnType<typeof useMarketBook>;
 

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 
-import { type Book, categories, number } from "~/market/types";
+import type { Book } from "~/market/contracts/book";
+import { categories } from "~/market/domain/markets";
 
 import { type MarketNavigation } from "../hooks/useMarketNavigation";
 import { Icon, Coin, Brand } from "./art";
+import { number } from "./format";
 import { link } from "./marketLinks";
 import { CategoryNav } from "./Surface";
 

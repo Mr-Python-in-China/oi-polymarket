@@ -4,9 +4,12 @@ import { Link } from "react-router";
 
 import { marketAction } from "~/functions/market";
 import { Brand, Icon } from "~/market/components/shared/art";
+import { timeText } from "~/market/components/shared/format";
 import { Sheet } from "~/market/components/shared/Surface";
-import { payout, settled, validValue } from "~/market/contracts";
-import { type Action, type Book, type Market, timeText } from "~/market/types";
+import type { Book, Market } from "~/market/contracts/book";
+import type { Action } from "~/market/contracts/market";
+import { settled } from "~/market/domain/markets";
+import { payout, validValue } from "~/market/domain/numeric";
 
 import "./management.css";
 

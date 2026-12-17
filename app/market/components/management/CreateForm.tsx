@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-import { categories, type Structure } from "~/market/types";
+import type { Structure } from "~/market/contracts/book";
+import { categories } from "~/market/domain/markets";
 
 import { Icon } from "../shared/art";
 import { DateField } from "../shared/Calendar";

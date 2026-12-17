@@ -6,7 +6,7 @@ import {
   monthDays,
   moveDay,
   moveMonth,
-} from "../../app/market/dates";
+} from "../../app/market/components/shared/dates";
 test("Beijing midnight is independent of the browser timezone", () => {
   const t = Date.parse("2026-12-31T16:00:00Z");
   expect(beijingDate(t - 1)).toBe("2026-12-31");

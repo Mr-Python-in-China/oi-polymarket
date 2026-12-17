@@ -1,4 +1,4 @@
-import { type Bounds, type Market, pct } from "./types.ts";
+import type { Bounds } from "../contracts/book";
 
 export const toCents = (x: number) => Math.round(x * 100);
 export const validValue = (x: number) =>
@@ -44,13 +44,3 @@ export function implied(b: Bounds, price: number, index = 0) {
     (toCents(b.min) * 1000 + (toCents(b.max) - toCents(b.min)) * high) / 100000
   );
 }
-export const settled = (m: Market) => m.settledAt !== null;
-export function marketValue(m: Market, index = 0) {
-  const p = m.choices[index]?.price;
-  const b = m.numeric;
-  if (!b) return pct(p);
-  if (b.result != null) return b.result + b.unit;
-  return p == null ? "—" : implied(b, p, index) + b.unit;
-}
-export const quoteText = (m: Market, price: number | null) =>
-  m.numeric ? (price == null ? "—" : price + " 金牌") : pct(price);

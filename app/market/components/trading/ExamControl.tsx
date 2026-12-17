@@ -1,5 +1,6 @@
-import { type Market, timeText } from "~/market/types";
+import type { Market } from "~/market/contracts/book";
 
+import { timeText } from "../shared/format";
 import { type TradingProps } from "./controls";
 
 export function ExamControl({

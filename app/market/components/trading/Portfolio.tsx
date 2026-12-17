@@ -1,8 +1,8 @@
-import { quoteText } from "~/market/contracts";
-import { type Execute, number } from "~/market/types";
-import { wallet } from "~/market/valuation";
+import type { Execute } from "~/market/contracts/market";
+import { wallet } from "~/market/domain/valuation";
 
 import { Icon, Badge, Coin } from "../shared/art";
+import { quoteText, number } from "../shared/format";
 import { type TradingProps } from "./controls";
 import { ExamControl } from "./ExamControl";
 import { Orders } from "./Orders";

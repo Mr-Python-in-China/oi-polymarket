@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { payout, validValue } from "~/market/contracts";
-import { type Market } from "~/market/types";
+import type { Market } from "~/market/contracts/book";
+import { payout, validValue } from "~/market/domain/numeric";
 
 import { MarketForm } from "../shared/Fields";
 import { type TradingControls } from "../trading/controls";

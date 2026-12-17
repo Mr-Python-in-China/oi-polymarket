@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 
-import { type Book } from "~/market/types";
+import type { Book } from "~/market/contracts/book";
 
 import { type Bookmarks } from "../hooks/useBookmarks";
 import { type MarketNavigation } from "../hooks/useMarketNavigation";

@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-import { marketValue, quoteText } from "~/market/contracts";
-import { type Market, compact } from "~/market/types";
+import type { Market } from "~/market/contracts/book";
 
 import { Comparison } from "../detail/Comparison";
 import { History } from "../detail/History";
 import { Icon, Badge, Trend } from "../shared/art";
+import { marketValue, quoteText, compact } from "../shared/format";
 import { link } from "../shared/marketLinks";
 import { DateLine } from "../shared/MarketMeta";
 

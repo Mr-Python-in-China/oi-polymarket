@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 
+import type { Action, Execute } from "~/market/contracts/market";
+
 import {
   loadPending,
   savePending,
   prepareRequest,
   type Pending,
-} from "~/market/orders";
-import type { Action, Execute } from "~/market/types";
-
+} from "../trading/pending";
 import type { MarketFeed } from "./useMarketBook";
 import type { MarketNavigation } from "./useMarketNavigation";
 

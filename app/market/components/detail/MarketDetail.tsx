@@ -1,19 +1,11 @@
 import { useMemo } from "react";
 
-import { quoteText } from "~/market/contracts";
-import {
-  type Book,
-  type Choice,
-  type Market,
-  type Side,
-  number,
-  compact,
-  timeText,
-} from "~/market/types";
+import type { Book, Choice, Market, Side } from "~/market/contracts/book";
 
 import { type Bookmarks } from "../hooks/useBookmarks";
 import { type MarketNavigation } from "../hooks/useMarketNavigation";
 import { Icon, Badge } from "../shared/art";
+import { quoteText, number, compact, timeText } from "../shared/format";
 import { link } from "../shared/marketLinks";
 import { Star, DateLine } from "../shared/MarketMeta";
 import { type TradingActions } from "../trading/controls";

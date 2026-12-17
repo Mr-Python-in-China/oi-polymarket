@@ -2,11 +2,17 @@ import "server-only";
 import type { Order as DatabaseOrder } from "~prisma/client";
 
 import prisma from "~/db";
+import type {
+  Book,
+  Market,
+  Point,
+  Level,
+  Side,
+  Standing,
+} from "~/market/contracts/book";
+import { payout } from "~/market/domain/numeric";
+import { score } from "~/market/domain/standings";
 import { getUser } from "~/utils/getUser";
-
-import { payout } from "./contracts";
-import type { Book, Market, Point, Level, Side, Standing } from "./types";
-import { score } from "./valuation";
 
 // One statement gives the board a consistent snapshot. It is not part of
 // the public market feed, and no other user's individual orders leave SQL.

@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-import {
-  type Execute,
-  type Market,
-  number,
-  timeText,
-  openOrder,
-  type Order,
-} from "~/market/types";
+import type { Market, Order } from "~/market/contracts/book";
+import type { Execute } from "~/market/contracts/market";
+import { openOrder } from "~/market/domain/orders";
 
+import { number, timeText } from "../shared/format";
 import { type TradingProps } from "./controls";
 
 export function Orders({

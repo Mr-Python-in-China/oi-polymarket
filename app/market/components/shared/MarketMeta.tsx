@@ -1,6 +1,7 @@
-import { type Market, timeText } from "~/market/types";
+import type { Market } from "~/market/contracts/book";
 
 import { Icon } from "./art";
+import { timeText } from "./format";
 import { status } from "./marketLinks";
 
 export function Star({

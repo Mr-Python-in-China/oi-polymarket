@@ -1,7 +1,8 @@
-import { settled, marketValue, quoteText } from "~/market/contracts";
-import { type Market, compact, pct } from "~/market/types";
+import type { Market } from "~/market/contracts/book";
+import { settled } from "~/market/domain/markets";
 
 import { Icon, Badge } from "../shared/art";
+import { marketValue, quoteText, compact, pct } from "../shared/format";
 import { link } from "../shared/marketLinks";
 import { Star, DateLine } from "../shared/MarketMeta";
 

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 
-import { implied, marketValue } from "~/market/contracts";
-import { type Choice, type Market, timeText } from "~/market/types";
+import type { Choice, Market } from "~/market/contracts/book";
+import { implied } from "~/market/domain/numeric";
 
 import { Trend } from "../shared/art";
+import { marketValue, timeText } from "../shared/format";
 
 export function History({
   c,

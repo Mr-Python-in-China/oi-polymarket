@@ -4,9 +4,10 @@ import {
   prepareRequest,
   loadPending,
   savePending,
-  bestPrice,
-} from "../../app/market/orders";
-import type { Action, Choice } from "../../app/market/types";
+} from "../../app/market/components/trading/pending";
+import type { Choice } from "../../app/market/contracts/book";
+import type { Action } from "../../app/market/contracts/market";
+import { bestPrice } from "../../app/market/domain/orders";
 
 const order: Action = {
   kind: "order",

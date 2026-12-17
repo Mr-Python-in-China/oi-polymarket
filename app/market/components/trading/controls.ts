@@ -1,4 +1,5 @@
-import { type Action, type Book, type Execute } from "~/market/types";
+import type { Book } from "~/market/contracts/book";
+import type { Action, Execute } from "~/market/contracts/market";
 
 export type TradingControls = {
   send: (action: Action) => Promise<boolean>;

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 
-import { type Choice, type Point, pct, timeText } from "~/market/types";
+import type { Choice, Point } from "~/market/contracts/book";
+
+import { pct, timeText } from "../shared/format";
 
 const inks = [
   "#1762f5",
