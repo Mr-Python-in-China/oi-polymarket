@@ -1,5 +1,5 @@
 import ManageEventsPage from "~/components/ManageEventsPage";
-import { readBook } from "~/market/postgres";
+import { readBook } from "~/market/server/queries/book";
 
 import type { Route } from "./+types/manage";
 

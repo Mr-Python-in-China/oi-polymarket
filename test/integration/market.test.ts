@@ -5,7 +5,7 @@ import { test, afterAll, beforeEach, expect, vi } from "vitest";
 
 import listEvents from "../../app/functions/listEvents";
 import { marketAction } from "../../app/functions/market";
-import { readBook } from "../../app/market/postgres";
+import { readBook } from "../../app/market/server/queries/book";
 import { PrismaClient } from "../../prisma/generated/client";
 const auth = vi.hoisted(() => ({
   actor: undefined as undefined | { id: bigint; role: string },
@@ -625,6 +625,51 @@ async function newMarket() {
   };
   return { seller, trader, action };
 }
+test("exam cancellation commits before a repeatable-read snapshot even when the read fails", async () => {
+  const { trader, action } = await newMarket();
+  auth.actor = trader;
+  const { book } = await marketAction(action);
+  const orderId = BigInt(book!.orders[0].id);
+  await db.$executeRaw`UPDATE "Order" SET "createdAt"=timezone('UTC',clock_timestamp())-interval '90 seconds' WHERE id=${orderId}`;
+  await db.$executeRaw`UPDATE "Event" SET "examAt"=timezone('UTC',clock_timestamp())-interval '1 second' WHERE id=${BigInt(action.event)}`;
+
+  const snapshot = vi
+    .spyOn(db, "$transaction")
+    .mockRejectedValueOnce(new Error("read outage"));
+  try {
+    await expect(readBook()).rejects.toThrow("read outage");
+    expect(snapshot).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ isolationLevel: "RepeatableRead" }),
+    );
+  } finally {
+    snapshot.mockRestore();
+  }
+  expect(
+    await db.order.findUniqueOrThrow({ where: { id: orderId } }),
+  ).toMatchObject({ status: "CANCELLED", examCancelled: true });
+  expect((await readBook()).viewer!.balance).toBe(Number(trader.money));
+});
+
+test("a non-order receipt is private to the actor who submitted the request", async () => {
+  const { trader, seller, action } = await newMarket();
+  auth.actor = trader;
+  const key = randomUUID();
+  const result = await marketAction({
+    kind: "set",
+    event: action.event,
+    quantity: 1,
+    key,
+  });
+  expect(result.committed).toBe(true);
+  const request = { kind: "receipt", key };
+  expect(await marketAction(request)).toMatchObject({ found: true });
+  auth.actor = seller;
+  expect(await marketAction(request)).toEqual({ found: false });
+  auth.actor = undefined;
+  expect(await marketAction(request)).toEqual({ error: "请先登录" });
+});
+
 test("an accepted order survives a failed snapshot, receipt lookup, cancellation and retry", async () => {
   const { trader, seller, action } = await newMarket();
   auth.actor = trader;

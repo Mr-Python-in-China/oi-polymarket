@@ -5,8 +5,11 @@ import prisma from "~/db";
 import type { ResponseData } from "~/market/contracts/market";
 import { categories } from "~/market/domain/markets";
 import { validBounds, validValue, toCents } from "~/market/domain/numeric";
-import { readBook, readStandings, readHistory } from "~/market/postgres";
 import { orderMessage } from "~/market/server/messages";
+import { readBook } from "~/market/server/queries/book";
+import { readHistory } from "~/market/server/queries/orders";
+import { readReceipt } from "~/market/server/queries/receipt";
+import { readStandings } from "~/market/server/queries/standings";
 import { getUser } from "~/utils/getUser";
 
 import submitOrder from "./submitOrder";
@@ -114,25 +117,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   if (c.kind === "standings")
     return { standings: await readStandings(user.id) };
   if (c.kind === "history") return readHistory(user.id, c.event, c.before);
-  if (c.kind === "receipt") {
-    const order = await prisma.order.findUnique({
-      where: {
-        userId_idempotencyKey: { userId: user.id, idempotencyKey: c.key },
-      },
-      select: { id: true, status: true },
-    });
-    if (order)
-      return {
-        found: true,
-        message: "订单 #" + order.id + " · " + orderMessage(order.status),
-      };
-    const prior = await prisma.marketRequest.findUnique({
-      where: { userId_requestKey: { userId: user.id, requestKey: c.key } },
-    });
-    return prior
-      ? { found: true, message: "原操作已完成，请刷新查看" }
-      : { found: false };
-  }
+  if (c.kind === "receipt") return readReceipt(user.id, c.key);
   let created: string | undefined,
     message = "操作成功";
   try {

@@ -1,82 +1,11 @@
 import "server-only";
-import type { Order as DatabaseOrder } from "~prisma/client";
-
 import prisma from "~/db";
-import type {
-  Book,
-  Market,
-  Point,
-  Level,
-  Side,
-  Standing,
-} from "~/market/contracts/book";
+import type { Book, Market, Point, Level, Side } from "~/market/contracts/book";
 import { payout } from "~/market/domain/numeric";
-import { score } from "~/market/domain/standings";
 import { getUser } from "~/utils/getUser";
 
-// One statement gives the board a consistent snapshot. It is not part of
-// the public market feed, and no other user's individual orders leave SQL.
-export async function readStandings(who: bigint): Promise<Standing[]> {
-  const rows = await prisma.$queryRaw<
-    {
-      id: bigint;
-      username: string;
-      cash: bigint;
-      initialMoney: bigint | null;
-      profit: bigint;
-    }[]
-  >`
- WITH frozen AS (
-  SELECT "userId", SUM(price * "remainingQuantity") AS amount
-  FROM "Order" WHERE backed AND side='BUY' AND status IN ('OPEN','PARTIALLY_FILLED') GROUP BY 1
- ), earned AS (
-  SELECT "userId", SUM(amount) AS amount FROM "SettlementProfit" GROUP BY 1
- )
- SELECT u.id,u.username,u."initialMoney",(u.money+COALESCE(f.amount,0))::bigint AS cash,
- COALESCE(p.amount,0)::bigint AS profit FROM "User" u
- LEFT JOIN frozen f ON f."userId"=u.id LEFT JOIN earned p ON p."userId"=u.id`;
-  return rows.map((u) =>
-    score(
-      u.username,
-      Number(u.cash),
-      Number(u.profit),
-      u.initialMoney === null ? null : Number(u.initialMoney),
-      u.id === who,
-    ),
-  );
-}
+import { orderRow } from "./orders";
 
-function orderRow(o: DatabaseOrder) {
-  return {
-    id: String(o.id),
-    event: String(o.eventId),
-    choice: String(o.choiceId),
-    side: o.side,
-    price: o.price,
-    quantity: Number(o.quantity),
-    remaining: Number(o.remainingQuantity),
-    state: o.status,
-    examCancelled: o.examCancelled,
-    time: o.createdAt.getTime(),
-  };
-}
-export async function readHistory(
-  userId: bigint,
-  eventId?: bigint,
-  before?: bigint,
-) {
-  const rows = await prisma.order.findMany({
-    where: {
-      userId,
-      eventId,
-      id: before ? { lt: before } : undefined,
-      status: { in: ["FILLED", "CANCELLED"] },
-    },
-    orderBy: { id: "desc" },
-    take: 51,
-  });
-  return { history: rows.slice(0, 50).map(orderRow), more: rows.length > 50 };
-}
 export async function readBook(includeHidden = false): Promise<Book> {
   const actor = await getUser();
   if (includeHidden && actor?.role !== "ADMIN")
