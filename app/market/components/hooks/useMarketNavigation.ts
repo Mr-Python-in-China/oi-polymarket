@@ -1,45 +1,21 @@
-import { useEffect, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 import type { Book, Side } from "~/market/contracts/book";
 
-function readView(book: Book, search: string, eventId?: string) {
-  const p = new URLSearchParams(search);
-  const requested = Number(p.get("outcome"));
-  const market = eventId
-    ? book.markets.find((m) => m.id === eventId)
-    : undefined;
-  return {
-    eventId,
-    mode: eventId
-      ? "detail"
-      : p.has("leaderboard")
-        ? "leaderboard"
-        : p.has("portfolio") && book.viewer
-          ? "portfolio"
-          : "home",
-    filter:
-      p.get("type") === "numeric"
-        ? "数值预测"
-        : p.get("type") === "independent"
-          ? "独立判断"
-          : "全部",
-    query: p.get("q") ?? "",
-    category: p.get("category") ?? "热门",
-    choice:
-      Number.isInteger(requested) && market?.choices[requested] ? requested : 0,
-    modal: p.has("create") && book.viewer?.admin ? "create" : "",
-  };
-}
+import { readView } from "../shared/marketLinks";
+import type { MarketFeed } from "./useMarketBook";
 
 export type MarketNavigation = ReturnType<typeof useMarketNavigation>;
 export function useMarketNavigation(
-  book: Book,
-  live: RefObject<Book>,
+  { book, live }: MarketFeed,
+  initial: Book,
   initialSearch: string,
   initialEvent?: string,
 ) {
   const { viewer } = book;
-  const [first] = useState(() => readView(book, initialSearch, initialEvent));
+  const [first] = useState(() =>
+    readView(initial, initialSearch, initialEvent),
+  );
   const [eventId, setEventId] = useState(first.eventId),
     [query, setQuery] = useState(first.query),
     [category, setCategory] = useState(first.category),
@@ -109,7 +85,7 @@ export function useMarketNavigation(
     navigate(a.pathname + a.search);
   }
   useEffect(() => {
-    if (!book.preview) return;
+    if (!initial.preview) return;
     function restore() {
       showView(
         readView(
@@ -121,7 +97,7 @@ export function useMarketNavigation(
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [book.preview]);
+  }, [initial.preview]);
   function home(cat = "热门") {
     navigate(cat === "热门" ? "/" : "/?category=" + encodeURIComponent(cat));
   }

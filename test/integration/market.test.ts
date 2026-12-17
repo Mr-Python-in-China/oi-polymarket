@@ -275,6 +275,39 @@ test("administrators edit and hide settled markets without changing accounting",
   }
   auth.actor = undefined;
 });
+test("a pre-refactor creation receipt matches a reordered and trimmed retry", async () => {
+  const actor = await make("ADMIN");
+  auth.actor = actor;
+  // The stored spec uses the original schema's field order, not the caller's.
+  const spec = {
+    kind: "create",
+    structure: "numeric",
+    bounds: { min: -1.25, max: 30, unit: "分" },
+    title: "Score",
+    description: "Rules",
+    category: "NOI",
+    examAt: Date.now() + 60000,
+    deadline: Date.now() + 600000,
+    choices: ["看高", "看低"],
+    key: randomUUID(),
+  };
+  const id = "9007199254740993";
+  await db.marketRequest.create({
+    data: {
+      userId: actor.id,
+      requestKey: spec.key,
+      payload: { spec: JSON.stringify(spec), id },
+    },
+  });
+  const { key, title, ...rest } = spec;
+  const retry = { key, title: " " + title + " ", ...rest };
+  expect(await marketAction(retry)).toMatchObject({
+    committed: true,
+    created: id,
+  });
+  expect(await db.event.count({ where: { createById: actor.id } })).toBe(0);
+});
+
 test("market transport uses real PostgreSQL for quotes, wallet, access and settlement", async () => {
   const admin = await make("ADMIN"),
     member = await make("USER");

@@ -19,6 +19,19 @@ pnpm run dev
 
 打开 [本地首页](http://localhost:12968/)。空库不会自动创建示例账户、盘口或赛事。管理员可在首页创建互斥选项、独立判断或数值预测市场。市场参与者可以在详情页兑换全套份额并挂出第一笔卖单。
 
+## 市场模块
+
+路由保留在 `app/routes/`。首页和详情页在服务端读取首屏行情，由 `MarketHost` 将数据和 `marketAction` 交给客户端。市场代码按职责放在 `app/market/`：
+
+- `components/`：列表、详情、交易、排行、建市与管理页面；`hooks/` 管理导航、行情刷新、收藏和待确认操作，界面格式化和浏览器存储不进入领域层。
+- `contracts/`：行情、订单、榜单及请求响应类型。市场接口的 ID 为十进制字符串，时间戳为毫秒，`settledAt` 保留 `Date | null`。
+- `domain/`：不依赖 React、浏览器或数据库的报价、结算、持仓估值和排名规则。
+- `server/`：仅服务端可用。`validation/` 校验输入和权限，`queries/` 读取行情、个人历史、回执和排行，`commands/` 处理写入。数据库连接统一使用 `app/db.ts`。
+
+`app/functions/market.ts` 保留公开行情入口，其他操作先从会话取得用户再校验和分发。`submitOrder` 仍接受原有的 bigint 参数，与市场下单共用同一条类型化 SQL。身份、会话及独立的 `createEvent`、`listEvents` 接口不依赖市场界面。
+
+读取行情时先独立执行开考撤单，再进入 `RepeatableRead` 快照。写入和刷新分开处理：收到 `committed: true` 即使缺少行情也不能重发；结果不确定时先按原请求键核对回执。建市幂等记录使用校验后请求的 JSON，调整字段顺序会影响旧请求的重试。
+
 ## 身份与上线
 
 - 未配置 Codeforces 时支持匿名浏览。`/login` 会显示配置提示。真实登录需要配置 `CODEFORCES_OAUTH_CLIENT_ID`、`CODEFORCES_OAUTH_CLIENT_SECRET`，并在 Codeforces 登记实际站点对应的 `/oauth/callback` 地址。授权参数参考 [Codeforces OpenID 配置](https://codeforces.com/.well-known/openid-configuration)。

@@ -27,8 +27,8 @@ export function MarketApp({
   execute: Execute;
 }) {
   const feed = useMarketBook(initial, execute);
-  const { book, busy, notice, live } = feed;
-  const view = useMarketNavigation(book, live, initialSearch, initialEvent);
+  const { book, busy, notice } = feed;
+  const view = useMarketNavigation(feed, initial, initialSearch, initialEvent);
   const {
     eventId,
     mode,
