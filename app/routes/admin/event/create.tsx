@@ -1,6 +1,6 @@
 import type { FC } from "react";
 
-import CreateEventPage from "~/components/CreateEventPage";
+import CreateEventPage from "~/market/components/management/CreateEventPage";
 
 import type { Route } from "./+types/create";
 
