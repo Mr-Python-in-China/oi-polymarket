@@ -10,6 +10,8 @@ import { submitOrder as query } from "../../prisma/generated/sql";
 const context = vi.hoisted(() => ({
   actor: undefined as { id: bigint } | undefined,
 }));
+vi.mock("server-only", () => ({}));
+
 vi.mock("~/utils/getUser", () => ({ getUser: async () => context.actor }));
 vi.mock("~/db", () => ({
   get default() {

@@ -1,355 +1,65 @@
 "use server";
-import { z } from "zod";
 
-import prisma from "~/db";
 import type { ResponseData } from "~/market/contracts/market";
-import { categories } from "~/market/domain/markets";
-import { validBounds, validValue, toCents } from "~/market/domain/numeric";
-import { orderMessage } from "~/market/server/messages";
+import { createMarket } from "~/market/server/commands/create";
+import { updateMarket } from "~/market/server/commands/manage";
+import { settleMarket } from "~/market/server/commands/settle";
+import { trade } from "~/market/server/commands/trading";
+import { commandError } from "~/market/server/messages";
 import { readBook } from "~/market/server/queries/book";
 import { readHistory } from "~/market/server/queries/orders";
 import { readReceipt } from "~/market/server/queries/receipt";
 import { readStandings } from "~/market/server/queries/standings";
+import { permissionError } from "~/market/server/validation/access";
+import { marketRequest, type Command } from "~/market/server/validation/market";
 import { getUser } from "~/utils/getUser";
 
-import submitOrder from "./submitOrder";
+async function dispatch(
+  userId: bigint,
+  c: Command,
+): Promise<{ message: string; created?: string } | { error: string }> {
+  switch (c.kind) {
+    case "create":
+      return createMarket(userId, c);
+    case "edit":
+    case "setHidden":
+      return updateMarket(c);
+    case "resolveValue":
+    case "settle":
+      return settleMarket(userId, c);
+    default:
+      return trade(userId, c);
+  }
+}
 
-const id = z
-  .string()
-  .regex(/^[1-9]\d{0,18}$/)
-  .transform(BigInt)
-  .pipe(z.bigint().max(9223372036854775807n));
-const key = z.string().trim().min(1).max(128);
-const amount = z.number().int().positive().max(1000000);
-const command = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("manage") }),
-  z.strictObject({
-    kind: z.literal("edit"),
-    event: id,
-    title: z.string().trim().min(1).max(120),
-    description: z.string().trim().min(1).max(2000),
-    subject: z.string().trim().min(1).max(60).optional(),
-    choices: z
-      .array(z.strictObject({ id, title: z.string().trim().min(1).max(60) }))
-      .min(2)
-      .max(16)
-      .refine(
-        (items) =>
-          new Set(items.map((item) => item.id)).size === items.length &&
-          new Set(items.map((item) => item.title)).size === items.length,
-      ),
-  }),
-  z.strictObject({
-    kind: z.literal("setHidden"),
-    event: id,
-    hidden: z.boolean(),
-  }),
-  z.object({ kind: z.literal("receipt"), key }),
-  z.object({ kind: z.literal("standings") }),
-  z.object({
-    kind: z.literal("history"),
-    event: id.optional(),
-    before: id.optional(),
-  }),
-  z.object({
-    kind: z.literal("order"),
-    event: id,
-    choice: id,
-    side: z.enum(["BUY", "SELL"]),
-    price: z.number().int().min(0).max(1000),
-    quantity: amount,
-    key,
-  }),
-  z.object({ kind: z.literal("cancel"), id }),
-  z.object({ kind: z.literal("cancelAll"), event: id, key }),
-  z.object({
-    kind: z.literal("preference"),
-    event: id.optional(),
-    enabled: z.boolean().nullable(),
-  }),
-  z.object({
-    kind: z.literal("set"),
-    event: id,
-    quantity: z.number().int().min(-1000000).max(1000000).refine(Boolean),
-    key,
-  }),
-  z.object({ kind: z.literal("settle"), event: id, choice: id }),
-  z.object({
-    kind: z.literal("resolveValue"),
-    event: id,
-    value: z.number().refine(validValue),
-  }),
-  z.object({
-    kind: z.literal("create"),
-    structure: z.enum(["single", "independent", "numeric"]).optional(),
-    bounds: z
-      .object({
-        min: z.number(),
-        max: z.number(),
-        unit: z.string().trim().min(1).max(8),
-      })
-      .refine(validBounds)
-      .optional(),
-    title: z.string().trim().min(1).max(120),
-    description: z.string().trim().min(1).max(2000),
-    category: z.enum(categories),
-    examAt: z.number().int().positive().max(8640000000000000).optional(),
-    deadline: z.number().int().min(1).max(8640000000000000),
-    choices: z
-      .array(z.string().trim().min(1).max(60))
-      .min(2)
-      .max(16)
-      .refine((a) => new Set(a).size === a.length),
-    key,
-  }),
-]);
 export async function marketAction(raw?: unknown): Promise<ResponseData> {
   if (raw == null) return { book: await readBook() };
   const user = await getUser();
   if (!user) return { error: "请先登录" };
-  const parsed = command.safeParse(raw);
+  const parsed = marketRequest.safeParse(raw);
   if (!parsed.success) return { error: "请检查选项、价格和数量，选项不能重复" };
   const c = parsed.data;
-  if (c.kind === "manage") {
-    if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
-    return { book: await readBook(true) };
+  const denied = permissionError(user.role, c.kind);
+  if (denied) return { error: denied };
+  switch (c.kind) {
+    case "manage":
+      return { book: await readBook(true) };
+    case "standings":
+      return { standings: await readStandings(user.id) };
+    case "history":
+      return readHistory(user.id, c.event, c.before);
+    case "receipt":
+      return readReceipt(user.id, c.key);
   }
-  if (c.kind === "standings")
-    return { standings: await readStandings(user.id) };
-  if (c.kind === "history") return readHistory(user.id, c.event, c.before);
-  if (c.kind === "receipt") return readReceipt(user.id, c.key);
-  let created: string | undefined,
-    message = "操作成功";
+
+  let result;
   try {
-    switch (c.kind) {
-      case "edit":
-      case "setHidden": {
-        if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
-        await prisma.$transaction(async (tx) => {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(9212026)`;
-          const event = await tx.event.findUnique({
-            where: { id: c.event },
-            include: { choices: true },
-          });
-          if (!event) throw new Error("Market not found");
-          const where = event.seriesId
-            ? { seriesId: event.seriesId }
-            : { id: event.id };
-          if (c.kind === "setHidden") {
-            if (
-              c.hidden &&
-              (await tx.event.count({ where: { ...where, settledAt: null } }))
-            )
-              throw new Error("Settlement required");
-            await tx.event.updateMany({ where, data: { hidden: c.hidden } });
-            return;
-          }
-          if (
-            !!event.seriesId !== (c.subject !== undefined) ||
-            c.choices.length !== event.choices.length ||
-            c.choices.some(
-              (choice) =>
-                !event.choices.some((stored) => stored.id === choice.id),
-            )
-          )
-            throw new Error("Invalid market edit");
-          if (
-            (event.seriesId || event.valueMin !== null) &&
-            c.choices.some(
-              (choice) =>
-                choice.title !==
-                event.choices.find((stored) => stored.id === choice.id)!.title,
-            )
-          )
-            throw new Error("Choice names cannot be edited");
-          if (event.seriesId) {
-            if (
-              await tx.event.count({
-                where: {
-                  seriesId: event.seriesId,
-                  subject: c.subject,
-                  id: { not: event.id },
-                },
-              })
-            )
-              throw new Error("Duplicate subject");
-            const peers = await tx.event.findMany({ where });
-            for (const peer of peers) {
-              const subject = peer.id === event.id ? c.subject! : peer.subject!;
-              await tx.event.update({
-                where: { id: peer.id },
-                data: {
-                  seriesTitle: c.title,
-                  description: c.description,
-                  subject,
-                  title: c.title + " · " + subject,
-                },
-              });
-            }
-          } else {
-            await tx.event.update({
-              where: { id: event.id },
-              data: { title: c.title, description: c.description },
-            });
-          }
-          for (const choice of c.choices)
-            await tx.choice.update({
-              where: { id: choice.id },
-              data: { title: choice.title },
-            });
-        });
-        message =
-          c.kind === "edit"
-            ? "市场文字已保存"
-            : c.hidden
-              ? "市场已隐藏"
-              : "市场已恢复显示";
-        break;
-      }
-      case "order": {
-        const order = await submitOrder({
-          eventId: c.event,
-          choiceId: c.choice,
-          price: c.price,
-          side: c.side,
-          quantity: BigInt(c.quantity),
-          idempotencyKey: c.key,
-        });
-        message = orderMessage(order.status);
-        break;
-      }
-      case "preference":
-        if (!c.event && c.enabled === null) return { error: "请选择默认设置" };
-        await prisma.$executeRaw`SELECT set_exam_preference(${user.id},${c.event ?? null}::bigint,${c.enabled}::boolean)`;
-        message = "开考撤单设置已保存";
-        break;
-      case "cancelAll": {
-        const [row] = await prisma.$queryRaw<
-          { n: number }[]
-        >`SELECT cancel_event_orders(${user.id},${c.event},${c.key}) AS n`;
-        message = "已撤销本市场的 " + row.n + " 笔挂单";
-        break;
-      }
-      case "cancel":
-        await prisma.$executeRaw`SELECT cancel_order(${user.id},${c.id})`;
-        message = "已撤单，冻结资产已返还";
-        break;
-      case "set":
-        await prisma.$executeRaw`SELECT exchange_set(${user.id},${c.event},${BigInt(c.quantity)},${c.key})`;
-        message = c.quantity > 0 ? "已获得全套份额" : "已合并份额，金牌已返还";
-        break;
-      case "resolveValue":
-        if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
-        await prisma.$executeRaw`SELECT settle_numeric(${user.id},${c.event},${toCents(c.value)}::integer)`;
-        message = "数值结果已结算";
-        break;
-      case "settle":
-        if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
-        await prisma.$executeRaw`SELECT settle_event(${user.id},${c.event},${c.choice})`;
-        message = "市场已结算";
-        break;
-      case "create": {
-        if (user.role !== "ADMIN") return { error: "仅管理员可以创建市场" };
-        if ((c.structure === "numeric") !== !!c.bounds)
-          return { error: "请检查数值上下限和单位" };
-        if (c.deadline <= Date.now())
-          return { error: "截止时间须晚于当前时间" };
-        if (
-          c.examAt !== undefined &&
-          (c.examAt <= Date.now() || c.examAt > c.deadline)
-        )
-          return { error: "开考时间应晚于当前时间，且不晚于截止时间" };
-        created = await prisma.$transaction(async (tx) => {
-          const where = {
-            userId_requestKey: { userId: user.id, requestKey: c.key },
-          };
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"create:" + user.id + ":" + c.key},0))`;
-          const prior = await tx.marketRequest.findUnique({ where });
-          const spec = JSON.stringify(c);
-          if (prior) {
-            const payload = z
-              .object({ spec: z.string(), id: z.string() })
-              .safeParse(prior.payload);
-            if (!payload.success || payload.data.spec !== spec)
-              throw new Error("Idempotency key reused");
-            return payload.data.id;
-          }
-          const seriesId =
-            c.structure === "independent" ? crypto.randomUUID() : null;
-          const subjects = seriesId ? c.choices : [null];
-          let first = "";
-          for (const subject of subjects) {
-            const titles = subject
-              ? ["是", "否"]
-              : c.bounds
-                ? ["看高", "看低"]
-                : c.choices;
-            const event = await tx.event.create({
-              data: {
-                title: subject ? c.title + " · " + subject : c.title,
-                description: c.description,
-                category: c.category,
-                lockAt: new Date(c.deadline),
-                examAt: c.examAt ? new Date(c.examAt) : null,
-                seriesId,
-                seriesTitle: seriesId ? c.title : null,
-                subject,
-                valueMin: c.bounds ? toCents(c.bounds.min) : null,
-                valueMax: c.bounds ? toCents(c.bounds.max) : null,
-                valueUnit: c.bounds?.unit,
-                createById: user.id,
-              },
-            });
-            const roles = subject
-              ? (["YES", "NO"] as const)
-              : c.bounds
-                ? (["HIGH", "LOW"] as const)
-                : null;
-            await tx.choice.createMany({
-              data: titles.map((title, i) => ({
-                eventId: event.id,
-                title,
-                role: roles?.[i] ?? "NORMAL",
-              })),
-            });
-            if (!first) first = String(event.id);
-          }
-          await tx.marketRequest.create({
-            data: {
-              userId: user.id,
-              requestKey: c.key,
-              payload: { spec, id: first },
-            },
-          });
-          return first;
-        });
-        message = "市场已创建";
-        break;
-      }
-    }
+    result = await dispatch(user.id, c);
   } catch (e) {
-    const msg = String(e);
-    const errors: Record<string, string> = {
-      "Market not found": "找不到市场",
-      "Settlement required": "仅全部结算后才可隐藏市场",
-      "Invalid market edit": "请检查市场类型及选项归属",
-      "Duplicate subject": "同组判断项标题不能重复",
-      "Insufficient balance": "可用金牌不足",
-      "Insufficient holdings": "可用持仓不足",
-      closed: "已截止，无法下单",
-      "Exam already started": "已开考或没有设置开考时间",
-      "Invalid numeric result": "结算结果不在有效范围内",
-      "Expected numeric settlement": "此市场须按数值结算",
-      "Still open": "截止后才可结算",
-      "Permission denied": "没有操作权限",
-      "Already settled": "该市场已结算",
-      "already filled": "订单已全部成交",
-      Idempotency: "请求已处理，请刷新后再试",
-    };
-    const expected = Object.entries(errors).find(([k]) => msg.includes(k))?.[1];
-    if (expected) return { error: expected };
-    return { uncertain: true, error: "未收到确认，请先核对操作结果" };
+    return commandError(e);
   }
+  if ("error" in result) return result;
+  const { created, message } = result;
   // The write is committed. Failure to fetch a new snapshot must never be
   // reported as a failed order or trigger a second write.
   try {
