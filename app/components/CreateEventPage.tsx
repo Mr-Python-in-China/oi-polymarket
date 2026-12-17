@@ -2,8 +2,8 @@
 import { useRef, useState } from "react";
 
 import { marketAction } from "~/functions/market";
-import { Brand } from "~/market/art";
-import { CreateForm } from "~/market/Trading";
+import { CreateForm } from "~/market/components/management/CreateForm";
+import { Brand } from "~/market/components/shared/art";
 import type { Action } from "~/market/types";
 
 export default function CreateEventPage() {

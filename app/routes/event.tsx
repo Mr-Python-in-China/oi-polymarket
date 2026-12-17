@@ -1,4 +1,4 @@
-import MarketHost from "~/market/MarketHost";
+import MarketHost from "~/market/components/MarketHost";
 import { readBook } from "~/market/postgres";
 
 import type { Route } from "./+types/event";

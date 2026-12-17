@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 
-import { type Point, pct, timeText } from "./types";
+import { type Point, pct, timeText } from "~/market/types";
 const paths = {
   minus: "M5 12h14",
   calendar:

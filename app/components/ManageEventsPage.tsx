@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { marketAction } from "~/functions/market";
-import { Brand, Icon } from "~/market/art";
+import { Brand, Icon } from "~/market/components/shared/art";
+import { Sheet } from "~/market/components/shared/Surface";
 import { payout, settled, validValue } from "~/market/contracts";
-import { Sheet } from "~/market/Surface";
 import { type Action, type Book, type Market, timeText } from "~/market/types";
 
 import "./management.css";

@@ -2,9 +2,9 @@
 import { useLocation } from "react-router";
 
 import { marketAction } from "~/functions/market";
+import type { Book } from "~/market/types";
 
 import { MarketApp } from "./MarketApp";
-import type { Book } from "./types";
 export default function MarketHost({
   initial,
   eventId,

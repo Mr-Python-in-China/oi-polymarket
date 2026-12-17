@@ -8,13 +8,13 @@ import {
 
 import type { Route } from "./+types/root";
 import { contextStorageMiddleware } from "./context";
-import { PageChrome } from "./market/Surface";
+import { PageChrome } from "./market/components/shared/Surface";
 import { sessionMiddleware } from "./sessions";
 import { getUser } from "./utils/getUser";
 import { UserContextProvider } from "./utils/userContext";
 
-import controls from "./market/controls.css?url";
-import stylesheet from "./market/theme.css?url";
+import controls from "./market/components/styles/controls.css?url";
+import stylesheet from "./market/components/styles/theme.css?url";
 
 export const middleware: Route.MiddlewareFunction[] = [
   contextStorageMiddleware,
