@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import prisma from "~/db";
 import { validBounds, validValue, toCents } from "~/market/contracts";
-import { orderMessage } from "~/market/orders";
+import { normalizeMarketCommand, orderMessage } from "~/market/orders";
 import { readBook, readStandings, readHistory } from "~/market/postgres";
 import { type ResponseData, categories } from "~/market/types";
 import { getUser } from "~/utils/getUser";
@@ -21,7 +21,7 @@ const command = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("manage") }),
   z.strictObject({
     kind: z.literal("edit"),
-    event: id,
+    marketId: id,
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(2000),
     subject: z.string().trim().min(1).max(60).optional(),
@@ -37,19 +37,19 @@ const command = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("setHidden"),
-    event: id,
+    marketId: id,
     hidden: z.boolean(),
   }),
   z.object({ kind: z.literal("receipt"), key }),
   z.object({ kind: z.literal("standings") }),
   z.object({
     kind: z.literal("history"),
-    event: id.optional(),
+    marketId: id.optional(),
     before: id.optional(),
   }),
   z.object({
     kind: z.literal("order"),
-    event: id,
+    marketId: id,
     choice: id,
     side: z.enum(["BUY", "SELL"]),
     price: z.number().int().min(0).max(1000),
@@ -57,22 +57,22 @@ const command = z.discriminatedUnion("kind", [
     key,
   }),
   z.object({ kind: z.literal("cancel"), id }),
-  z.object({ kind: z.literal("cancelAll"), event: id, key }),
+  z.object({ kind: z.literal("cancelAll"), marketId: id, key }),
   z.object({
     kind: z.literal("preference"),
-    event: id.optional(),
+    marketId: id.optional(),
     enabled: z.boolean().nullable(),
   }),
   z.object({
     kind: z.literal("set"),
-    event: id,
+    marketId: id,
     quantity: z.number().int().min(-1000000).max(1000000).refine(Boolean),
     key,
   }),
-  z.object({ kind: z.literal("settle"), event: id, choice: id }),
+  z.object({ kind: z.literal("settle"), marketId: id, choice: id }),
   z.object({
     kind: z.literal("resolveValue"),
-    event: id,
+    marketId: id,
     value: z.number().refine(validValue),
   }),
   z.object({
@@ -103,7 +103,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   if (raw == null) return { book: await readBook() };
   const user = await getUser();
   if (!user) return { error: "请先登录" };
-  const parsed = command.safeParse(raw);
+  const parsed = command.safeParse(normalizeMarketCommand(raw));
   if (!parsed.success) return { error: "请检查选项、价格和数量，选项不能重复" };
   const c = parsed.data;
   if (c.kind === "manage") {
@@ -112,7 +112,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
   }
   if (c.kind === "standings")
     return { standings: await readStandings(user.id) };
-  if (c.kind === "history") return readHistory(user.id, c.event, c.before);
+  if (c.kind === "history") return readHistory(user.id, c.marketId, c.before);
   if (c.kind === "receipt") {
     const order = await prisma.order.findUnique({
       where: {
@@ -141,56 +141,57 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
         await prisma.$transaction(async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(9212026)`;
-          const event = await tx.event.findUnique({
-            where: { id: c.event },
+          const market = await tx.market.findUnique({
+            where: { id: c.marketId },
             include: { choices: true },
           });
-          if (!event) throw new Error("Market not found");
-          const where = event.seriesId
-            ? { seriesId: event.seriesId }
-            : { id: event.id };
+          if (!market) throw new Error("Market not found");
+          const where = market.seriesId
+            ? { seriesId: market.seriesId }
+            : { id: market.id };
           if (c.kind === "setHidden") {
             if (
               c.hidden &&
-              (await tx.event.count({ where: { ...where, settledAt: null } }))
+              (await tx.market.count({ where: { ...where, settledAt: null } }))
             )
               throw new Error("Settlement required");
-            await tx.event.updateMany({ where, data: { hidden: c.hidden } });
+            await tx.market.updateMany({ where, data: { hidden: c.hidden } });
             return;
           }
           if (
-            !!event.seriesId !== (c.subject !== undefined) ||
-            c.choices.length !== event.choices.length ||
+            !!market.seriesId !== (c.subject !== undefined) ||
+            c.choices.length !== market.choices.length ||
             c.choices.some(
               (choice) =>
-                !event.choices.some((stored) => stored.id === choice.id),
+                !market.choices.some((stored) => stored.id === choice.id),
             )
           )
             throw new Error("Invalid market edit");
           if (
-            (event.seriesId || event.valueMin !== null) &&
+            (market.seriesId || market.valueMin !== null) &&
             c.choices.some(
               (choice) =>
                 choice.title !==
-                event.choices.find((stored) => stored.id === choice.id)!.title,
+                market.choices.find((stored) => stored.id === choice.id)!.title,
             )
           )
             throw new Error("Choice names cannot be edited");
-          if (event.seriesId) {
+          if (market.seriesId) {
             if (
-              await tx.event.count({
+              await tx.market.count({
                 where: {
-                  seriesId: event.seriesId,
+                  seriesId: market.seriesId,
                   subject: c.subject,
-                  id: { not: event.id },
+                  id: { not: market.id },
                 },
               })
             )
               throw new Error("Duplicate subject");
-            const peers = await tx.event.findMany({ where });
+            const peers = await tx.market.findMany({ where });
             for (const peer of peers) {
-              const subject = peer.id === event.id ? c.subject! : peer.subject!;
-              await tx.event.update({
+              const subject =
+                peer.id === market.id ? c.subject! : peer.subject!;
+              await tx.market.update({
                 where: { id: peer.id },
                 data: {
                   seriesTitle: c.title,
@@ -201,8 +202,8 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
               });
             }
           } else {
-            await tx.event.update({
-              where: { id: event.id },
+            await tx.market.update({
+              where: { id: market.id },
               data: { title: c.title, description: c.description },
             });
           }
@@ -222,7 +223,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
       }
       case "order": {
         const order = await submitOrder({
-          eventId: c.event,
+          marketId: c.marketId,
           choiceId: c.choice,
           price: c.price,
           side: c.side,
@@ -233,14 +234,15 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         break;
       }
       case "preference":
-        if (!c.event && c.enabled === null) return { error: "请选择默认设置" };
-        await prisma.$executeRaw`SELECT set_exam_preference(${user.id},${c.event ?? null}::bigint,${c.enabled}::boolean)`;
+        if (!c.marketId && c.enabled === null)
+          return { error: "请选择默认设置" };
+        await prisma.$executeRaw`SELECT set_exam_preference(${user.id},${c.marketId ?? null}::bigint,${c.enabled}::boolean)`;
         message = "开考撤单设置已保存";
         break;
       case "cancelAll": {
         const [row] = await prisma.$queryRaw<
           { n: number }[]
-        >`SELECT cancel_event_orders(${user.id},${c.event},${c.key}) AS n`;
+        >`SELECT cancel_market_orders(${user.id},${c.marketId},${c.key}) AS n`;
         message = "已撤销本市场的 " + row.n + " 笔挂单";
         break;
       }
@@ -249,17 +251,17 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
         message = "已撤单，冻结资产已返还";
         break;
       case "set":
-        await prisma.$executeRaw`SELECT exchange_set(${user.id},${c.event},${BigInt(c.quantity)},${c.key})`;
+        await prisma.$executeRaw`SELECT exchange_set(${user.id},${c.marketId},${BigInt(c.quantity)},${c.key})`;
         message = c.quantity > 0 ? "已获得全套份额" : "已合并份额，金牌已返还";
         break;
       case "resolveValue":
         if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
-        await prisma.$executeRaw`SELECT settle_numeric(${user.id},${c.event},${toCents(c.value)}::integer)`;
+        await prisma.$executeRaw`SELECT settle_numeric(${user.id},${c.marketId},${toCents(c.value)}::integer)`;
         message = "数值结果已结算";
         break;
       case "settle":
         if (user.role !== "ADMIN") return { error: "仅管理员可以结算" };
-        await prisma.$executeRaw`SELECT settle_event(${user.id},${c.event},${c.choice})`;
+        await prisma.$executeRaw`SELECT settle_market(${user.id},${c.marketId},${c.choice})`;
         message = "市场已结算";
         break;
       case "create": {
@@ -298,7 +300,7 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
               : c.bounds
                 ? ["看高", "看低"]
                 : c.choices;
-            const event = await tx.event.create({
+            const market = await tx.market.create({
               data: {
                 title: subject ? c.title + " · " + subject : c.title,
                 description: c.description,
@@ -321,12 +323,12 @@ export async function marketAction(raw?: unknown): Promise<ResponseData> {
                 : null;
             await tx.choice.createMany({
               data: titles.map((title, i) => ({
-                eventId: event.id,
+                marketId: market.id,
                 title,
                 role: roles?.[i] ?? "NORMAL",
               })),
             });
-            if (!first) first = String(event.id);
+            if (!first) first = String(market.id);
           }
           await tx.marketRequest.create({
             data: {

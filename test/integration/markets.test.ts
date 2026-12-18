@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import createEvent from "../../app/functions/createEvent";
-import listEvents from "../../app/functions/listEvents";
+import createMarket from "../../app/functions/createMarket";
+import listMarkets from "../../app/functions/listMarkets";
 import { PrismaClient, type Prisma } from "../../prisma/generated/client";
 
 const context = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("event persistence", () => {
+describe("market persistence", () => {
   it("persists choices and paginates real PostgreSQL records without duplicates", async () => {
     await expect(
       prisma.$transaction(
@@ -61,14 +61,14 @@ describe("event persistence", () => {
           context.actor = actor;
           const prefix = `vitest-${randomUUID()}`;
           for (const title of ["first", "second", "third"]) {
-            await createEvent({
+            await createMarket({
               title: `${prefix}-${title}`,
               description: "Integration fixture",
               lockAt: "2030-01-01T00:00:00Z",
               choices: [{ title: "Yes" }, { title: "No" }],
             });
           }
-          const created = await database.event.findMany({
+          const created = await database.market.findMany({
             where: { createById: actor.id },
             orderBy: { id: "desc" },
           });
@@ -78,21 +78,21 @@ describe("event persistence", () => {
             lockAt: new Date("2030-01-01T00:00:00Z"),
             hidden: false,
           });
-          const first = await listEvents(undefined, 2);
-          expect(first.events.map((event) => event.id)).toEqual(
-            created.slice(0, 2).map((event) => event.id),
+          const first = await listMarkets(undefined, 2);
+          expect(first.markets.map((market) => market.id)).toEqual(
+            created.slice(0, 2).map((market) => market.id),
           );
           expect(first.hasMore).toBe(true);
-          expect(first.events[0]?.choices).toEqual([
+          expect(first.markets[0]?.choices).toEqual([
             { title: "Yes", lastPrice: null },
             { title: "No", lastPrice: null },
           ]);
-          const next = await listEvents(first.events[1]!.id, 1);
-          expect(next.events[0]?.id).toBe(created[2]?.id);
+          const next = await listMarkets(first.markets[1]!.id, 1);
+          expect(next.markets[0]?.id).toBe(created[2]?.id);
           const ordinary = created[0]!;
           await database.$executeRawUnsafe("SAVEPOINT visibility_check");
           await expect(
-            database.event.update({
+            database.market.update({
               where: { id: ordinary.id },
               data: { hidden: true },
             }),
@@ -101,21 +101,21 @@ describe("event persistence", () => {
             "ROLLBACK TO SAVEPOINT visibility_check",
           );
           const winner = await database.choice.findFirstOrThrow({
-            where: { eventId: ordinary.id },
+            where: { marketId: ordinary.id },
           });
-          const hidden = await database.event.update({
+          const hidden = await database.market.update({
             where: { id: ordinary.id },
             data: { winnerId: winner.id, settledAt: new Date(), hidden: true },
           });
           expect(hidden.hidden).toBe(true);
-          const restored = await database.event.update({
+          const restored = await database.market.update({
             where: { id: ordinary.id },
             data: { hidden: false },
           });
           expect(restored.hidden).toBe(false);
           expect(restored.winnerId).toBe(winner.id);
           expect(restored.settledAt).toEqual(hidden.settledAt);
-          const numeric = await database.event.create({
+          const numeric = await database.market.create({
             data: {
               title: `${prefix}-numeric`,
               description: "Numeric visibility fixture",
@@ -137,7 +137,7 @@ describe("event persistence", () => {
             "SAVEPOINT numeric_visibility_check",
           );
           await expect(
-            database.event.update({
+            database.market.update({
               where: { id: numeric.id },
               data: { hidden: true },
             }),
@@ -146,15 +146,15 @@ describe("event persistence", () => {
             "ROLLBACK TO SAVEPOINT numeric_visibility_check",
           );
           expect(
-            await database.event.update({
+            await database.market.update({
               where: { id: numeric.id },
               data: { valueResult: 0, settledAt: new Date(), hidden: true },
             }),
           ).toMatchObject({ hidden: true, valueResult: 0, winnerId: null });
-          const count = await database.event.count();
+          const count = await database.market.count();
           context.actor = undefined;
-          await expect(createEvent({})).rejects.toThrow("Permission denied");
-          expect(await database.event.count()).toBe(count);
+          await expect(createMarket({})).rejects.toThrow("Permission denied");
+          expect(await database.market.count()).toBe(count);
           throw rollback;
         },
         { timeout: 10000 },

@@ -35,7 +35,7 @@ export interface Market {
 }
 export interface Order {
   id: string;
-  event: string;
+  marketId: string;
   choice: string;
   side: Side;
   price: number;
@@ -77,32 +77,32 @@ export const categories = [
 export type Query =
   | { kind: "manage" }
   | { kind: "standings" }
-  | { kind: "history"; event?: string; before?: string }
+  | { kind: "history"; marketId?: string; before?: string }
   | { kind: "receipt"; key: string };
 export type Action = (
   | {
       kind: "edit";
-      event: string;
+      marketId: string;
       title: string;
       description: string;
       subject?: string;
       choices: { id: string; title: string }[];
     }
-  | { kind: "setHidden"; event: string; hidden: boolean }
+  | { kind: "setHidden"; marketId: string; hidden: boolean }
   | {
       kind: "order";
-      event: string;
+      marketId: string;
       choice: string;
       side: Side;
       price: number;
       quantity: number;
     }
-  | { kind: "set"; event: string; quantity: number }
+  | { kind: "set"; marketId: string; quantity: number }
   | { kind: "cancel"; id: string }
-  | { kind: "cancelAll"; event: string }
-  | { kind: "preference"; event?: string; enabled: boolean | null }
-  | { kind: "resolveValue"; event: string; value: number }
-  | { kind: "settle"; event: string; choice: string }
+  | { kind: "cancelAll"; marketId: string }
+  | { kind: "preference"; marketId?: string; enabled: boolean | null }
+  | { kind: "resolveValue"; marketId: string; value: number }
+  | { kind: "settle"; marketId: string; choice: string }
   | {
       kind: "create";
       structure?: Structure;

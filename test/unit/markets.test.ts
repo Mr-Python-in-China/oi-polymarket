@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import createEvent from "../../app/functions/createEvent";
-import listEvents from "../../app/functions/listEvents";
+import createMarket from "../../app/functions/createMarket";
+import listMarkets from "../../app/functions/listMarkets";
 
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn<() => Promise<{ id: bigint; role: string } | undefined>>(),
 }));
 
-vi.mock("~/db", () => ({ default: { event: mocks } }));
+vi.mock("~/db", () => ({ default: { market: mocks } }));
 vi.mock("~/utils/getUser", () => ({ getUser: mocks.getUser }));
 
 const input = {
@@ -26,9 +26,12 @@ beforeEach(() => {
   mocks.findMany.mockResolvedValue([]);
 });
 
-describe("listEvents", () => {
-  it("uses default pagination and orders events and choices", async () => {
-    expect(await listEvents(undefined)).toEqual({ events: [], hasMore: false });
+describe("listMarkets", () => {
+  it("uses default pagination and orders markets and choices", async () => {
+    expect(await listMarkets(undefined)).toEqual({
+      markets: [],
+      hasMore: false,
+    });
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { hidden: false },
@@ -50,21 +53,21 @@ describe("listEvents", () => {
       { id: 1n, choices: [] },
     ];
     mocks.findMany.mockResolvedValue(rows);
-    expect(await listEvents(4n, 2)).toEqual({
-      events: rows.slice(0, 2),
+    expect(await listMarkets(4n, 2)).toEqual({
+      markets: rows.slice(0, 2),
       hasMore: true,
     });
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ cursor: { id: 4n }, skip: 1, take: 3 }),
     );
     mocks.findMany.mockResolvedValue(rows.slice(0, 2));
-    expect((await listEvents(undefined, 2)).hasMore).toBe(false);
+    expect((await listMarkets(undefined, 2)).hasMore).toBe(false);
   });
 
   it.each([0, -1, 1.5, NaN, Infinity, "2"])(
     "rejects invalid limit %s before querying",
     async (limit) => {
-      await expect(listEvents(undefined, limit as number)).rejects.toThrow(
+      await expect(listMarkets(undefined, limit as number)).rejects.toThrow(
         TypeError,
       );
       expect(mocks.findMany).not.toHaveBeenCalled();
@@ -72,26 +75,26 @@ describe("listEvents", () => {
   );
 
   it("rejects invalid cursor and oversized pages", async () => {
-    await expect(listEvents("1" as unknown as bigint)).rejects.toThrow(
+    await expect(listMarkets("1" as unknown as bigint)).rejects.toThrow(
       TypeError,
     );
-    await expect(listEvents(undefined, 65)).rejects.toThrow(RangeError);
+    await expect(listMarkets(undefined, 65)).rejects.toThrow(RangeError);
     expect(mocks.findMany).not.toHaveBeenCalled();
   });
 });
 
-describe("createEvent", () => {
+describe("createMarket", () => {
   it.each([undefined, { id: 1n, role: "USER" }])(
     "denies unauthorized callers",
     async (user) => {
       mocks.getUser.mockResolvedValue(user);
-      await expect(createEvent(input)).rejects.toThrow("Permission denied");
+      await expect(createMarket(input)).rejects.toThrow("Permission denied");
       expect(mocks.create).not.toHaveBeenCalled();
     },
   );
 
   it("writes validated data with the authenticated creator", async () => {
-    await createEvent(input);
+    await createMarket(input);
     expect(mocks.create).toHaveBeenCalledWith({
       data: {
         title: input.title,
@@ -113,15 +116,15 @@ describe("createEvent", () => {
     { choices: [{ title: "Yes" }] },
     { choices: [{ title: "" }, { title: "No" }] },
     { choices: Array.from({ length: 17 }, () => ({ title: "Choice" })) },
-  ])("rejects invalid event %# without writing", async (override) => {
-    await expect(createEvent({ ...input, ...override })).rejects.toThrow(
+  ])("rejects invalid market %# without writing", async (override) => {
+    await expect(createMarket({ ...input, ...override })).rejects.toThrow(
       ZodError,
     );
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
   it("accepts sixteen choices", async () => {
-    await createEvent({
+    await createMarket({
       ...input,
       choices: Array.from({ length: 16 }, (_, i) => ({ title: "Choice" + i })),
     });

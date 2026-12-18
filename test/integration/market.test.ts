@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { test, afterAll, beforeEach, expect, vi } from "vitest";
 
-import listEvents from "../../app/functions/listEvents";
+import listMarkets from "../../app/functions/listMarkets";
 import { marketAction } from "../../app/functions/market";
 import { readBook } from "../../app/market/postgres";
 import { PrismaClient } from "../../prisma/generated/client";
@@ -45,20 +45,20 @@ const make = async (role: "USER" | "ADMIN") => {
   return u;
 };
 afterAll(async () => {
-  const events = await db.event.findMany({
+  const markets = await db.market.findMany({
     where: { createById: { in: ids } },
     select: { id: true },
   });
-  const where = { eventId: { in: events.map((e) => e.id) } };
+  const where = { marketId: { in: markets.map((e) => e.id) } };
   await db.trade.deleteMany({ where: { makerOrder: where } });
   await db.order.deleteMany({ where });
-  await db.event.updateMany({
+  await db.market.updateMany({
     where: { createById: { in: ids } },
     data: { hidden: false, winnerId: null, valueResult: null, settledAt: null },
   });
   await db.$transaction([
     db.choice.deleteMany({ where }),
-    db.event.deleteMany({ where: { createById: { in: ids } } }),
+    db.market.deleteMany({ where: { createById: { in: ids } } }),
   ]);
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();
@@ -95,7 +95,7 @@ test("administrators edit and hide settled markets without changing accounting",
     );
     const edit = {
       kind: "edit",
-      event: market.id,
+      marketId: market.id,
       title: " Updated title ",
       description: " Updated rules ",
       ...(market.family ? { subject: "Updated subject" } : {}),
@@ -116,7 +116,7 @@ test("administrators edit and hide settled markets without changing accounting",
       (
         await marketAction({
           kind: "setHidden",
-          event: market.id,
+          marketId: market.id,
           hidden: true,
         })
       ).error,
@@ -180,12 +180,12 @@ test("administrators edit and hide settled markets without changing accounting",
           .error,
       ).toBeTruthy();
     }
-    const hide = { kind: "setHidden", event: market.id, hidden: true };
+    const hide = { kind: "setHidden", marketId: market.id, hidden: true };
     expect((await marketAction(hide)).error).toBeTruthy();
     for (const item of group) {
       expect((await marketAction(hide)).error).toBeTruthy();
       expect(
-        await db.event.count({
+        await db.market.count({
           where: {
             id: { in: group.map((row) => BigInt(row.id)) },
             hidden: true,
@@ -194,12 +194,12 @@ test("administrators edit and hide settled markets without changing accounting",
       ).toBe(0);
       const result = await marketAction(
         item.numeric
-          ? { kind: "resolveValue", event: item.id, value: 0 }
-          : { kind: "settle", event: item.id, choice: item.choices[0].id },
+          ? { kind: "resolveValue", marketId: item.id, value: 0 }
+          : { kind: "settle", marketId: item.id, choice: item.choices[0].id },
       );
       expect(result.committed).toBe(true);
     }
-    const before = await db.event.findUniqueOrThrow({
+    const before = await db.market.findUniqueOrThrow({
       where: { id: BigInt(market.id) },
       include: { choices: true },
     });
@@ -221,7 +221,7 @@ test("administrators edit and hide settled markets without changing accounting",
       refreshFailure.mockRestore();
     }
     expect(
-      (await db.event.findUniqueOrThrow({ where: { id: before.id } }))
+      (await db.market.findUniqueOrThrow({ where: { id: before.id } }))
         .description,
     ).toBe("Post settlement rules");
     const hidden = await marketAction(hide);
@@ -244,7 +244,7 @@ test("administrators edit and hide settled markets without changing accounting",
         ),
       ).toBe(false);
       expect(
-        (await listEvents(undefined)).events.some(
+        (await listMarkets(undefined)).markets.some(
           (item) => String(item.id) === market.id,
         ),
       ).toBe(false);
@@ -252,7 +252,7 @@ test("administrators edit and hide settled markets without changing accounting",
     expect((await marketAction()).book!.viewer!.balance).toBe(balance);
     expect(await board()).toEqual(standings);
     expect(
-      await db.event.findUniqueOrThrow({ where: { id: BigInt(market.id) } }),
+      await db.market.findUniqueOrThrow({ where: { id: BigInt(market.id) } }),
     ).toMatchObject({
       winnerId: before.winnerId,
       valueResult: before.valueResult,
@@ -263,7 +263,7 @@ test("administrators edit and hide settled markets without changing accounting",
       (
         await marketAction({
           kind: "setHidden",
-          event: market.id,
+          marketId: market.id,
           hidden: false,
         })
       ).committed,
@@ -291,15 +291,15 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   auth.actor = member;
   expect((await marketAction(spec)).error).toBeTruthy();
   auth.actor = admin;
-  const { created: event, book } = await marketAction(spec);
-  expect(event).toBeTruthy();
-  expect((await marketAction(spec)).created).toBe(event);
+  const { created: marketId, book } = await marketAction(spec);
+  expect(marketId).toBeTruthy();
+  expect((await marketAction(spec)).created).toBe(marketId);
   expect(
     (await marketAction({ ...spec, title: "Conflicting spec" })).error,
   ).toBeTruthy();
-  const choice = book!.markets.find((m) => m.id === event)!.choices[0].id;
+  const choice = book!.markets.find((m) => m.id === marketId)!.choices[0].id;
   const cmd = (kind: string, other: object) =>
-    marketAction({ kind, event, key: randomUUID(), ...other });
+    marketAction({ kind, marketId, key: randomUUID(), ...other });
   expect((await cmd("set", { quantity: 6 })).book!.viewer!.balance).toBe(
     19994000,
   );
@@ -345,7 +345,7 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
     me: false,
   });
   expect((await board()).find((row) => row.me)?.cash).toBe(19998050);
-  const m = order.book!.markets.find((m) => m.id === event)!;
+  const m = order.book!.markets.find((m) => m.id === marketId)!;
   expect(m.choices[0]).toMatchObject({
     price: 650,
     held: 3,
@@ -353,21 +353,23 @@ test("market transport uses real PostgreSQL for quotes, wallet, access and settl
   });
   expect(m.volume).toBe(1950);
   expect(
-    (await listEvents(undefined)).events.find((e) => String(e.id) === event)
-      ?.choices[0].lastPrice,
+    (await listMarkets(undefined)).markets.find(
+      (e) => String(e.id) === marketId,
+    )?.choices[0].lastPrice,
   ).toBe(650);
   expect(
     (await cmd("cancel", { id: sale.book!.orders[0].id })).error,
   ).toBeTruthy();
-  await db.event.update({
-    where: { id: BigInt(event!) },
+  await db.market.update({
+    where: { id: BigInt(marketId!) },
     data: { lockAt: new Date(0) },
   });
   expect((await cmd("settle", { choice })).error).toBeTruthy();
   auth.actor = admin;
   expect(
-    (await cmd("settle", { choice })).book!.markets.find((m) => m.id === event)
-      ?.winner,
+    (await cmd("settle", { choice })).book!.markets.find(
+      (m) => m.id === marketId,
+    )?.winner,
   ).toBe(choice);
   auth.actor = member;
   const settled = (await marketAction()).book!;
@@ -413,9 +415,10 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
       ...extra,
     });
   expect((await create({ examAt: Date.now() - 1000 })).error).toBeTruthy();
-  const { created: event, book } = await create();
-  const choice = book!.markets.find((v) => v.id === event)!.choices[0].id;
-  const send = (p: object) => marketAction({ event, key: randomUUID(), ...p });
+  const { created: marketId, book } = await create();
+  const choice = book!.markets.find((v) => v.id === marketId)!.choices[0].id;
+  const send = (p: object) =>
+    marketAction({ marketId, key: randomUUID(), ...p });
   const order = (side: string, price: number, quantity: number) =>
     send({ kind: "order", choice, side, price, quantity });
   auth.actor = a;
@@ -443,8 +446,8 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
     (await send({ kind: "preference", enabled: true })).error,
   ).toBeUndefined();
   await order("BUY", 80, 1);
-  await db.$executeRaw`UPDATE "Order" SET "createdAt"=timezone('UTC',clock_timestamp())-interval '90 seconds' WHERE "eventId"=${BigInt(event!)}`;
-  await db.$executeRaw`UPDATE "Event" SET "examAt"=timezone('UTC',clock_timestamp())-interval '1 second' WHERE id=${BigInt(event!)}`;
+  await db.$executeRaw`UPDATE "Order" SET "createdAt"=timezone('UTC',clock_timestamp())-interval '90 seconds' WHERE "marketId"=${BigInt(marketId!)}`;
+  await db.$executeRaw`UPDATE "Market" SET "examAt"=timezone('UTC',clock_timestamp())-interval '1 second' WHERE id=${BigInt(marketId!)}`;
   const next = await order("BUY", 650, 1);
   expect(next.book!.orders[0].state).toBe("OPEN");
   expect((await history())[0].examCancelled).toBe(true);
@@ -455,7 +458,9 @@ test("exam boundary cancels before matching, honours overrides and isolates bulk
   auth.actor = a;
   const account = (await marketAction()).book!;
   expect(account.viewer?.balance).toBe(19993280);
-  expect(account.markets.find((v) => v.id === event)!.choices[0].held).toBe(6);
+  expect(account.markets.find((v) => v.id === marketId)!.choices[0].held).toBe(
+    6,
+  );
   expect((await history()).filter((o) => o.examCancelled)).toHaveLength(2);
   auth.actor = b;
   expect((await marketAction()).book!.orders[0].state).toBe("OPEN");
@@ -488,13 +493,13 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
     (await marketAction({ ...spec, bounds: { min: 10, max: 10, unit: "分" } }))
       .error,
   ).toBeTruthy();
-  const { book, created: event } = await marketAction(spec);
-  const m = book!.markets.find((v) => v.id === event)!;
+  const { book, created: marketId } = await marketAction(spec);
+  const m = book!.markets.find((v) => v.id === marketId)!;
   expect(m.numeric).toEqual({ min: 0, max: 600, result: null, unit: "分" });
   expect(m.choices.map((c) => c.title)).toEqual(["看高", "看低"]);
   const choice = m.choices[0].id;
   const doIt = (fields: object) =>
-    marketAction({ event, key: randomUUID(), ...fields });
+    marketAction({ marketId, key: randomUUID(), ...fields });
   const setKey = randomUUID();
   await doIt({ kind: "set", quantity: 3, key: setKey });
   await doIt({ kind: "order", choice, side: "SELL", quantity: 3, price: 600 });
@@ -511,7 +516,7 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
   expect(result.book!.viewer!.balance).toBe(19999600);
   expect(
     result
-      .book!.markets.find((v) => v.id === event)!
+      .book!.markets.find((v) => v.id === marketId)!
       .choices.map((c) => c.price),
   ).toEqual([800, 200]);
   expect((await resolve(480)).book!.viewer!.balance).toBe(19999600);
@@ -537,7 +542,7 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
   expect((await history())[0].state).toBe("CANCELLED");
   expect((await board()).find((x) => x.me)?.profit).toBe(400);
   expect(
-    player.markets.find((v) => v.id === event)!.choices.map((c) => c.held),
+    player.markets.find((v) => v.id === marketId)!.choices.map((c) => c.held),
   ).toEqual([0, 0]);
   auth.actor = undefined;
 });
@@ -565,7 +570,7 @@ test("an independent group creates separate binary books and allows multiple YES
     await marketAction({
       kind: "set",
       key: randomUUID(),
-      event: m.id,
+      marketId: m.id,
       quantity: 1,
     });
   }
@@ -576,24 +581,24 @@ test("an independent group creates separate binary books and allows multiple YES
     { subject: group[1].family!.option },
   ]) {
     await expect(
-      db.event.update({ where: { id: firstId }, data }),
+      db.market.update({ where: { id: firstId }, data }),
     ).rejects.toThrow(/Conflicting series|unique constraint/i);
   }
   await expect(
-    db.choice.create({ data: { eventId: firstId, title: "extra" } }),
+    db.choice.create({ data: { marketId: firstId, title: "extra" } }),
   ).rejects.toThrow(/Expected YES and NO/);
   expect(
     (
       await marketAction({
         kind: "settle",
-        event: group[0].id,
+        marketId: group[0].id,
         choice: group[1].choices[0].id,
       })
     ).error,
   ).toBeTruthy();
   for (const [i, m] of group.entries()) {
     const choice = m.choices[i === 2 ? 1 : 0].id;
-    const r = await marketAction({ kind: "settle", event: m.id, choice });
+    const r = await marketAction({ kind: "settle", marketId: m.id, choice });
     expect(r.book!.markets.find((x) => x.id === m.id)!.winner).toBe(choice);
     expect(r.book!.viewer!.balance).toBe(20000000 - (2 - i) * 1000);
   }
@@ -604,7 +609,7 @@ async function newMarket() {
   const seller = await make("ADMIN"),
     trader = await make("USER");
   auth.actor = seller;
-  const { created: event, book } = await marketAction({
+  const { created: marketId, book } = await marketAction({
     kind: "create",
     title: "Test",
     description: "test",
@@ -613,10 +618,10 @@ async function newMarket() {
     deadline: Date.now() + 600000,
     key: randomUUID(),
   });
-  const choice = book!.markets.find((m) => m.id === event)!.choices[0].id;
+  const choice = book!.markets.find((m) => m.id === marketId)!.choices[0].id;
   const action = {
     kind: "order",
-    event: event!,
+    marketId: marketId!,
     choice,
     side: "BUY",
     price: 500,
@@ -661,9 +666,19 @@ test("an accepted order survives a failed snapshot, receipt lookup, cancellation
 test("last trades never change idle holders' cash, profit or rate until the market settles", async () => {
   const { trader, seller, action } = await newMarket();
   const other = await make("USER");
-  const { event } = action;
-  await marketAction({ kind: "set", event, quantity: 110, key: randomUUID() });
-  await marketAction({ kind: "set", event, quantity: -5, key: randomUUID() });
+  const { marketId } = action;
+  await marketAction({
+    kind: "set",
+    marketId,
+    quantity: 110,
+    key: randomUUID(),
+  });
+  await marketAction({
+    kind: "set",
+    marketId,
+    quantity: -5,
+    key: randomUUID(),
+  });
   const order = async (
     actor: typeof seller,
     side: string,
@@ -688,15 +703,15 @@ test("last trades never change idle holders' cash, profit or rate until the mark
   await order(other, "BUY", 900, 1);
   auth.actor = trader;
   expect((await board()).find((v) => v.me)).toEqual(before);
-  await db.event.update({
-    where: { id: BigInt(event) },
+  await db.market.update({
+    where: { id: BigInt(marketId) },
     data: { lockAt: new Date(0) },
   });
   auth.actor = seller;
   for (let i = 0; i < 2; i++) {
     const result = await marketAction({
       kind: "settle",
-      event,
+      marketId,
       choice: action.choice,
     });
     expect(result.error).toBeUndefined();
@@ -711,7 +726,7 @@ test("last trades never change idle holders' cash, profit or rate until the mark
 });
 test("trade timestamps exactly match accepted UTC under UTC and Shanghai sessions", async () => {
   const { seller, trader, action } = await newMarket();
-  const e = BigInt(action.event),
+  const e = BigInt(action.marketId),
     c = BigInt(action.choice);
   await db.$executeRaw`SELECT exchange_set(${seller.id},${e},2,'mint')`;
   await db.$executeRaw`SELECT submit_order(${seller.id},${e},${c},'SELL',200,2,'ask')`;
@@ -729,7 +744,7 @@ test("trade timestamps exactly match accepted UTC under UTC and Shanghai session
 });
 test("large history keeps lifetime turnover, limits the chart and pages closed orders by id", async () => {
   const { seller, trader, action } = await newMarket();
-  const e = BigInt(action.event),
+  const e = BigInt(action.marketId),
     c = BigInt(action.choice);
   await db.$executeRaw`SELECT exchange_set(${seller.id},${e},250,'mint')`;
   await db.$executeRaw`SELECT submit_order(${seller.id},${e},${c},'SELL',230,250,'ask')`;
@@ -738,14 +753,14 @@ test("large history keeps lifetime turnover, limits the chart and pages closed o
   const feed = (await marketAction()).book!;
   expect(feed.standings).toEqual([]);
   expect(feed.orders).toEqual([]);
-  const market = feed.markets.find((x) => x.id === action.event)!;
+  const market = feed.markets.find((x) => x.id === action.marketId)!;
   expect(market.volume).toBe(57500);
   expect(market.choices[0].history).toHaveLength(240);
   const first = await history();
   expect(first).toHaveLength(50);
   const second = await marketAction({
     kind: "history",
-    event: action.event,
+    marketId: action.marketId,
     before: first.at(-1)!.id,
   });
   expect(second.more).toBe(true);
@@ -758,10 +773,10 @@ test("holding the submit gate in one market does not block an unrelated market",
   const left = await newMarket(),
     right = await newMarket();
   await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT enter_market(${BigInt(left.action.event)})`;
+    await tx.$executeRaw`SELECT enter_market(${BigInt(left.action.marketId)})`;
     await db.$transaction(async (tx2) => {
       await tx2.$executeRaw`SET LOCAL lock_timeout='1s'`;
-      await tx2.$executeRaw`SELECT submit_order(${right.trader.id},${BigInt(right.action.event)},${BigInt(right.action.choice)},'BUY',10,1,'independent')`;
+      await tx2.$executeRaw`SELECT submit_order(${right.trader.id},${BigInt(right.action.marketId)},${BigInt(right.action.choice)},'BUY',10,1,'independent')`;
     });
   });
   expect(await db.order.count({ where: { userId: right.trader.id } })).toBe(1);
@@ -782,7 +797,7 @@ test("numeric roles are validated at commit and pay the correct direction with r
   };
   await expect(
     db.$transaction(async (tx) => {
-      await tx.event.create({
+      await tx.market.create({
         data: {
           ...data,
           choices: { create: [{ title: "看高", role: "HIGH" }] },
@@ -791,7 +806,7 @@ test("numeric roles are validated at commit and pay the correct direction with r
       await tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     }),
   ).rejects.toThrow(/Expected HIGH and LOW/);
-  const event = await db.event.create({
+  const marketId = await db.market.create({
     data: {
       ...data,
       choices: {
@@ -803,14 +818,14 @@ test("numeric roles are validated at commit and pay the correct direction with r
     },
     include: { choices: { orderBy: { id: "asc" } } },
   });
-  const high = event.choices[1];
+  const high = marketId.choices[1];
   expect(high.role).toBe("HIGH");
   await expect(
     db.choice.update({ where: { id: high.id }, data: { role: "NORMAL" } }),
   ).rejects.toThrow(/immutable|Expected HIGH and LOW/);
   auth.actor = admin;
   const action = {
-    event: String(event.id),
+    marketId: String(marketId.id),
     choice: String(high.id),
     price: 300,
     quantity: 1,
@@ -820,7 +835,7 @@ test("numeric roles are validated at commit and pay the correct direction with r
   ).book!;
   expect(
     book.markets
-      .find((market) => market.id === action.event)!
+      .find((market) => market.id === action.marketId)!
       .choices.find((choice) => choice.role === "HIGH")?.id,
   ).toBe(action.choice);
   await marketAction({
@@ -837,13 +852,13 @@ test("numeric roles are validated at commit and pay the correct direction with r
     key: randomUUID(),
   });
   auth.actor = admin;
-  await db.event.update({
-    where: { id: event.id },
+  await db.market.update({
+    where: { id: marketId.id },
     data: { lockAt: new Date(0) },
   });
   const result = await marketAction({
     kind: "resolveValue",
-    event: action.event,
+    marketId: action.marketId,
     value: 0.5,
   });
   expect(result.error).toBeUndefined();

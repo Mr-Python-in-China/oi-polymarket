@@ -52,7 +52,7 @@ function ExamControl({
           onChange={(e) =>
             void send({
               kind: "preference",
-              event: m?.id,
+              marketId: m?.id,
               enabled: e.target.checked,
             })
           }
@@ -74,7 +74,7 @@ function ExamControl({
               disabled={busy}
               className="blue"
               onClick={() =>
-                void send({ kind: "preference", event: m.id, enabled: null })
+                void send({ kind: "preference", marketId: m.id, enabled: null })
               }
             >
               恢复默认
@@ -207,7 +207,7 @@ export function OrderPanel({
             if (user && !busy && !insufficient && !unpriced)
               void send({
                 kind: "order",
-                event: m.id,
+                marketId: m.id,
                 choice: c.id,
                 side,
                 price: Number(price),
@@ -342,7 +342,7 @@ export function OrderPanel({
             </button>
           ) : (
             <a
-              href={"/login?redirectTo=/event/" + m.id}
+              href={"/login?redirectTo=/market/" + m.id}
               className="primary placeOrder"
             >
               登录后下单
@@ -368,7 +368,8 @@ export function Orders({
   const [only, set] = useState(true);
   const [confirming, confirm] = useState(false);
   const count = current
-    ? book.orders.filter((o) => o.event === current.id && openOrder(o)).length
+    ? book.orders.filter((o) => o.marketId === current.id && openOrder(o))
+        .length
     : 0;
   const [past, setPast] = useState<Order[]>([]);
   const [more, setMore] = useState(false);
@@ -382,7 +383,7 @@ export function Orders({
     let stale = false;
     setLoading(true);
     setFailed(false);
-    void execute({ kind: "history", event: current?.id, before })
+    void execute({ kind: "history", marketId: current?.id, before })
       .then((r) => {
         if (stale) return;
         if (!r.history) throw Error();
@@ -409,11 +410,11 @@ export function Orders({
     historyVersion,
   ]);
   const active = book.orders.filter(
-    (o) => (!current || current.id === o.event) && openOrder(o),
+    (o) => (!current || current.id === o.marketId) && openOrder(o),
   );
   const closed = book.preview
     ? book.orders.filter(
-        (o) => (!current || current.id === o.event) && !openOrder(o),
+        (o) => (!current || current.id === o.marketId) && !openOrder(o),
       )
     : past;
   const rows = only ? active : [...active, ...closed];
@@ -447,7 +448,7 @@ export function Orders({
                   className="soft red"
                   disabled={busy}
                   onClick={async () => {
-                    if (await send({ kind: "cancelAll", event: current.id }))
+                    if (await send({ kind: "cancelAll", marketId: current.id }))
                       confirm(false);
                   }}
                 >
@@ -468,18 +469,18 @@ export function Orders({
       )}
       {rows.length ? (
         rows.map((o) => {
-          const m = book.markets.find((v) => v.id === o.event),
+          const m = book.markets.find((v) => v.id === o.marketId),
             c = m?.choices.find((v) => v.id === o.choice);
           return (
             <div key={o.id} className="order">
               <div className="grow">
                 {!current &&
                   (m ? (
-                    <Link to={"/event/" + o.event}>
+                    <Link to={"/market/" + o.marketId}>
                       <strong>{m.title}</strong>
                     </Link>
                   ) : (
-                    <strong>已失效的市场 #{o.event}</strong>
+                    <strong>已失效的市场 #{o.marketId}</strong>
                   ))}
                 <div>
                   <b className={o.side === "BUY" ? "green" : "red"}>
@@ -580,7 +581,7 @@ export function Portfolio({
           holdings.map(({ m, c, i, reserved }) => (
             <a
               className="order"
-              href={"/event/" + m.id + "?outcome=" + i}
+              href={"/market/" + m.id + "?outcome=" + i}
               key={c.id}
             >
               <Badge category={m.category} index={+m.id} size={36} />
@@ -627,7 +628,7 @@ export function ResolveValue({ m, send, busy }: Controls & { m: Market }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (pay && !busy)
-          void send({ kind: "resolveValue", event: m.id, value: x });
+          void send({ kind: "resolveValue", marketId: m.id, value: x });
       }}
     >
       <b>{m.title}</b>

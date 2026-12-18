@@ -6,7 +6,7 @@ import { Brand } from "~/market/art";
 import { CreateForm } from "~/market/Trading";
 import type { Action } from "~/market/types";
 
-export default function CreateEventPage() {
+export default function CreateMarketPage() {
   const [busy, waiting] = useState(false);
   const [error, fail] = useState("");
   const retry = useRef<{ body: string; key: string } | null>(null);
@@ -21,7 +21,7 @@ export default function CreateEventPage() {
     try {
       const response = await marketAction({ ...action, key });
       if (response.created) {
-        location.assign("/event/" + response.created);
+        location.assign("/market/" + response.created);
         return true;
       }
       fail(response.error ?? "创建未成功，请核对信息。");

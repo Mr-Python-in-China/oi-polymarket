@@ -305,7 +305,7 @@ export function CategoryNav({ children }: { children: ReactNode }) {
         <button
           type="button"
           className="moveNav startNav"
-          aria-label="向左查看更多赛事"
+          aria-label="向左查看更多市场"
           onClick={() => move(-1)}
         >
           <Icon name="down" size={16} />
@@ -315,7 +315,7 @@ export function CategoryNav({ children }: { children: ReactNode }) {
         <button
           type="button"
           className="moveNav endNav"
-          aria-label="向右查看更多赛事"
+          aria-label="向右查看更多市场"
           onClick={() => move(1)}
         >
           <Icon name="down" size={16} />

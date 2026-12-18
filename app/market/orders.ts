@@ -26,6 +26,25 @@ export function bestPrice(c: Choice, side: Side) {
 }
 
 export type Pending = { cmd: string; key: string };
+export function normalizeMarketCommand(raw: unknown) {
+  if (typeof raw !== "object" || raw === null || !("event" in raw)) return raw;
+  const { event, ...rest } = raw;
+  if ("marketId" in rest && rest.marketId !== event) return null;
+  return { ...rest, marketId: event };
+}
+
+function commandIdentity(raw: unknown) {
+  const command = normalizeMarketCommand(raw);
+  if (typeof command !== "object" || command === null) return;
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(command).toSorted(([left], [right]) =>
+        left.localeCompare(right),
+      ),
+    ),
+  );
+}
+
 export function pendingKey(name: string) {
   return "oim:pending:v1:" + encodeURIComponent(name);
 }
@@ -55,7 +74,15 @@ export function savePending(name: string, rows: Pending[]) {
 }
 export function prepareRequest(action: Action, rows: Pending[]) {
   const cmd = JSON.stringify(action);
-  const old = rows.find((v) => v.cmd === cmd);
+  const identity = commandIdentity(action);
+  const old = rows.find((row) => {
+    if (row.cmd === cmd) return true;
+    try {
+      return commandIdentity(JSON.parse(row.cmd)) === identity;
+    } catch {
+      return false;
+    }
+  });
   const entry = old ?? { cmd, key: crypto.randomUUID() };
   const tracked = ["order", "set", "cancelAll", "create"].includes(action.kind);
   return { key: entry.key, rows: tracked && !old ? [...rows, entry] : rows };

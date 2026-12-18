@@ -23,11 +23,11 @@ const dataZ = z.object({
     .refine((rows) => new Set(rows.map((r) => r.title)).size === rows.length),
 });
 
-export default async function createEvent(unsafeData: unknown) {
+export default async function createMarket(unsafeData: unknown) {
   const user = await getUser();
   if (user?.role !== "ADMIN") throw new Error("Permission denied");
   const data = dataZ.parse(unsafeData);
-  await prisma.event.create({
+  await prisma.market.create({
     data: {
       title: data.title,
       description: data.description,

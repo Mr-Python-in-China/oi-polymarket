@@ -1,5 +1,5 @@
 -- @param {BigInt} $1:actorId
--- @param {BigInt} $2:eventId
+-- @param {BigInt} $2:marketId
 -- @param {BigInt} $3:choiceId
 -- @param {String} $4:side
 -- @param {Int} $5:price
