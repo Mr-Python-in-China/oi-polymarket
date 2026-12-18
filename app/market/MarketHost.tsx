@@ -7,17 +7,17 @@ import { MarketApp } from "./MarketApp";
 import type { Book } from "./types";
 export default function MarketHost({
   initial,
-  eventId,
+  marketId,
 }: {
   initial: Book;
-  eventId?: string;
+  marketId?: string;
 }) {
   const { search } = useLocation();
   return (
     <MarketApp
       initialSearch={search}
       initial={initial}
-      eventId={eventId}
+      marketId={marketId}
       execute={marketAction}
     />
   );

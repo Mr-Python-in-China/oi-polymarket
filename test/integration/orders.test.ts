@@ -25,7 +25,7 @@ const prisma = new PrismaClient({
 });
 let actorId: bigint;
 let sellerId: bigint;
-const eventIds: bigint[] = [];
+const marketIds: bigint[] = [];
 
 beforeAll(async () => {
   const user = await prisma.user.create({
@@ -57,15 +57,15 @@ beforeAll(async () => {
 afterAll(async () => {
   if (actorId !== undefined) {
     await prisma.trade.deleteMany({
-      where: { takerOrder: { eventId: { in: eventIds } } },
+      where: { takerOrder: { marketId: { in: marketIds } } },
     });
-    await prisma.order.deleteMany({ where: { eventId: { in: eventIds } } });
-    await prisma.event.updateMany({
-      where: { id: { in: eventIds } },
+    await prisma.order.deleteMany({ where: { marketId: { in: marketIds } } });
+    await prisma.market.updateMany({
+      where: { id: { in: marketIds } },
       data: { settledAt: null, winnerId: null },
     });
-    await prisma.choice.deleteMany({ where: { eventId: { in: eventIds } } });
-    await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
+    await prisma.choice.deleteMany({ where: { marketId: { in: marketIds } } });
+    await prisma.market.deleteMany({ where: { id: { in: marketIds } } });
     await prisma.user.deleteMany({
       where: { id: { in: [actorId, sellerId] } },
     });
@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 async function fixture() {
-  const event = await prisma.event.create({
+  const market = await prisma.market.create({
     data: {
       title: "Matching fixture",
       description: "test",
@@ -84,9 +84,9 @@ async function fixture() {
     },
     include: { choices: { orderBy: { id: "asc" } } },
   });
-  eventIds.push(event.id);
-  const choiceId = event.choices[0]!.id;
-  await prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${100n},${randomUUID()})`;
+  marketIds.push(market.id);
+  const choiceId = market.choices[0]!.id;
+  await prisma.$executeRaw`SELECT exchange_set(${sellerId},${market.id},${100n},${randomUUID()})`;
   const order = async (
     side: "BUY" | "SELL",
     price: number,
@@ -96,7 +96,7 @@ async function fixture() {
     const [result] = await prisma.$queryRawTyped(
       query(
         side === "SELL" ? sellerId : actorId,
-        event.id,
+        market.id,
         choiceId,
         side,
         price,
@@ -106,7 +106,7 @@ async function fixture() {
     );
     return result!;
   };
-  return { event, choiceId, order };
+  return { market, choiceId, order };
 }
 
 describe("SQL order matching", () => {
@@ -174,18 +174,18 @@ describe("SQL order matching", () => {
     );
   });
 
-  it("rejects closed events and invalid ownership, but allows an idempotent retry after close", async () => {
-    const { event, choiceId, order } = await fixture();
+  it("rejects closed markets and invalid ownership, but allows an idempotent retry after close", async () => {
+    const { market, choiceId, order } = await fixture();
     const key = randomUUID();
     const original = await order("BUY", 300, 1n, key);
     const other = await fixture();
     await expect(
       prisma.$queryRawTyped(
-        query(actorId, other.event.id, choiceId, "BUY", 300, 1n, randomUUID()),
+        query(actorId, other.market.id, choiceId, "BUY", 300, 1n, randomUUID()),
       ),
     ).rejects.toThrow("does not belong");
-    await prisma.event.update({
-      where: { id: event.id },
+    await prisma.market.update({
+      where: { id: market.id },
       data: { lockAt: new Date(0) },
     });
     await expect(order("BUY", 300, 1n)).rejects.toThrow("closed");
@@ -193,15 +193,15 @@ describe("SQL order matching", () => {
   });
 
   it("validates SQL parameters and service authentication", async () => {
-    const { event, choiceId } = await fixture();
+    const { market, choiceId } = await fixture();
     await expect(
       prisma.$queryRawTyped(
-        query(actorId, event.id, choiceId, "BUY", 1001, 1n, randomUUID()),
+        query(actorId, market.id, choiceId, "BUY", 1001, 1n, randomUUID()),
       ),
     ).rejects.toThrow("Invalid order");
     await expect(
       submitOrder({
-        eventId: event.id,
+        marketId: market.id,
         choiceId,
         side: "BUY",
         price: 500,
@@ -246,7 +246,7 @@ describe("funded orders", () => {
     expect(await count(actorId, choiceId)).toBe(3n);
   });
   it("rejects overspending and naked selling but allows funded self fills", async () => {
-    const { order, event, choiceId } = await fixture();
+    const { order, market, choiceId } = await fixture();
     await expect(order("BUY", 1000, 1000000n)).rejects.toThrow(
       "Insufficient balance",
     );
@@ -257,7 +257,7 @@ describe("funded orders", () => {
     const sell = await order("SELL", 400, 3n);
     const key = randomUUID();
     const [same] = await prisma.$queryRawTyped(
-      query(sellerId, event.id, choiceId, "BUY", 450, 2n, key),
+      query(sellerId, market.id, choiceId, "BUY", 450, 2n, key),
     );
     expect(same?.status).toBe("FILLED");
     expect(await money(sellerId)).toBe(before);
@@ -266,7 +266,7 @@ describe("funded orders", () => {
       await prisma.order.findUniqueOrThrow({ where: { id: sell.id! } }),
     ).toMatchObject({ status: "PARTIALLY_FILLED", remainingQuantity: 1n });
     await prisma.$queryRawTyped(
-      query(sellerId, event.id, choiceId, "BUY", 450, 2n, key),
+      query(sellerId, market.id, choiceId, "BUY", 450, 2n, key),
     );
     expect(
       await prisma.trade.count({ where: { makerOrderId: sell.id! } }),
@@ -276,24 +276,24 @@ describe("funded orders", () => {
     expect(await money(sellerId)).toBe(before);
   });
   it("conserves complete sets, including retried merges", async () => {
-    const { event, choiceId } = await fixture();
+    const { market, choiceId } = await fixture();
     const key = randomUUID();
     const before = await money(sellerId);
     for (let i = 0; i < 2; i++)
-      await prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${-80n},${key})`;
+      await prisma.$executeRaw`SELECT exchange_set(${sellerId},${market.id},${-80n},${key})`;
     expect(await money(sellerId)).toBe(before + 80000n);
     expect(await count(sellerId, choiceId)).toBe(20n);
     await expect(
-      prisma.$executeRaw`SELECT exchange_set(${sellerId},${event.id},${-21n},${randomUUID()})`,
+      prisma.$executeRaw`SELECT exchange_set(${sellerId},${market.id},${-21n},${randomUUID()})`,
     ).rejects.toThrow("Insufficient holdings");
   });
   it("self sells follow price and time priority alongside other users", async () => {
-    const { order, event, choiceId } = await fixture();
+    const { order, market, choiceId } = await fixture();
     const before = await money(sellerId);
     const cash = await money(actorId);
     const ownKey = randomUUID();
     const [own] = await prisma.$queryRawTyped(
-      query(sellerId, event.id, choiceId, "BUY", 500, 2n, ownKey),
+      query(sellerId, market.id, choiceId, "BUY", 500, 2n, ownKey),
     );
     const better = await order("BUY", 600, 1n);
     const later = await order("BUY", 500, 1n);
@@ -318,10 +318,10 @@ describe("funded orders", () => {
     ]);
   });
   it("settles before close, authorizes the administrator and pays winners once", async () => {
-    const { order, event, choiceId } = await fixture();
+    const { order, market, choiceId } = await fixture();
     const before = await money(actorId);
     const resolve = () =>
-      prisma.$executeRaw`SELECT settle_event(${actorId},${event.id},${choiceId})`;
+      prisma.$executeRaw`SELECT settle_market(${actorId},${market.id},${choiceId})`;
     await order("SELL", 200, 4n);
     await order("BUY", 220, 3n);
     const pendingKey = randomUUID();
@@ -336,17 +336,17 @@ describe("funded orders", () => {
     expect(await count(actorId, choiceId)).toBe(0n);
     expect(
       await prisma.order.count({
-        where: { eventId: event.id, status: "CANCELLED" },
+        where: { marketId: market.id, status: "CANCELLED" },
       }),
     ).toBe(2);
     expect((await order("BUY", 100, 5n, pendingKey)).id).toBe(pending.id);
     await expect(order("BUY", 100, 1n)).rejects.toThrow("Event is closed");
     await expect(
-      prisma.$executeRaw`SELECT exchange_set(${actorId},${event.id},${1n},${randomUUID()})`,
+      prisma.$executeRaw`SELECT exchange_set(${actorId},${market.id},${1n},${randomUUID()})`,
     ).rejects.toThrow("Event is closed");
     expect(
-      (await prisma.event.findUniqueOrThrow({ where: { id: event.id } }))
+      (await prisma.market.findUniqueOrThrow({ where: { id: market.id } }))
         .lockAt,
-    ).toEqual(event.lockAt);
+    ).toEqual(market.lockAt);
   });
 });

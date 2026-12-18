@@ -2,7 +2,7 @@
 
 import prisma from "~/db";
 
-export default async function listEvents(
+export default async function listMarkets(
   cursor: bigint | undefined,
   limits: number = 64,
 ) {
@@ -15,7 +15,7 @@ export default async function listEvents(
     throw new TypeError("Invalid arguments");
   if (limits > 64)
     throw new RangeError("limits must be less than or equal to 64");
-  const res = await prisma.event.findMany({
+  const res = await prisma.market.findMany({
     where: { hidden: false },
     cursor: cursor ? { id: cursor } : undefined,
     skip: cursor ? 1 : 0,
@@ -42,7 +42,7 @@ export default async function listEvents(
     : [];
   const latest = new Map(ticks.map((t) => [t.id, t.price]));
   return {
-    events: res.slice(0, limits).map((x) => ({
+    markets: res.slice(0, limits).map((x) => ({
       ...x,
       choices: x.choices.map((y) => ({
         title: y.title,

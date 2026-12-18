@@ -48,7 +48,7 @@ test("missing quotes never create a price for loose shares", () => {
 test("partial fills include only unused collateral, never closed orders or settled positions", () => {
   const sell: Order = {
     id: "id",
-    event: "m",
+    marketId: "m",
     choice: "0",
     side: "SELL",
     price: 840,

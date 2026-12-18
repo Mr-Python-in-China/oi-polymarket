@@ -33,11 +33,11 @@ model User {
 
   positions Position[]
   requests  MarketRequest[]
-  events    Event[]
+  markets    Market[]
   orders    Order[]
 }
 
-model Event {
+model Market {
   valueMin        Int?
   valueMax        Int?
   valueUnit       String?
@@ -57,7 +57,7 @@ model Event {
   winnerId        BigInt?
   settledAt       DateTime?
   hidden          Boolean            @default(false)
-  winner          Choice?            @relation("Winner", fields: [winnerId, id], references: [id, eventId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
+  winner          Choice?            @relation("Winner", fields: [winnerId, id], references: [id, marketId], onDelete: NoAction, onUpdate: NoAction, map: "winning_choice")
   choices         Choice[]
   orders          Order[]
   createById      BigInt
@@ -81,15 +81,15 @@ model Choice {
   trades       Trade[]
   id           BigInt     @id @default(autoincrement())
   title        String
-  eventId      BigInt
-  event        Event      @relation(fields: [eventId], references: [id])
+  marketId      BigInt
+  market        Market      @relation(fields: [marketId], references: [id])
   orders       Order[]
 
-  wins      Event[]    @relation("Winner")
+  wins      Market[]    @relation("Winner")
   positions Position[]
 
-  @@unique([id, eventId])
-  @@index([eventId])
+  @@unique([id, marketId])
+  @@index([marketId])
 }
 
 enum OrderSide {
@@ -108,10 +108,10 @@ model Order {
   id                BigInt      @id @default(autoincrement())
   userId            BigInt
   user              User        @relation(fields: [userId], references: [id])
-  eventId           BigInt
-  event             Event       @relation(fields: [eventId], references: [id])
+  marketId           BigInt
+  market             Market       @relation(fields: [marketId], references: [id])
   choiceId          BigInt
-  choice            Choice      @relation(fields: [choiceId, eventId], references: [id, eventId])
+  choice            Choice      @relation(fields: [choiceId, marketId], references: [id, marketId])
   side              OrderSide
   price             Int         @db.SmallInt
   quantity          BigInt
@@ -128,8 +128,8 @@ model Order {
   @@unique([userId, idempotencyKey])
   @@index([userId, status])
   @@index([userId, id(sort: Desc)])
-  @@index([userId, eventId, id(sort: Desc)])
-  @@index([eventId, status])
+  @@index([userId, marketId, id(sort: Desc)])
+  @@index([marketId, status])
   @@index([choiceId, side, price, id])
 }
 
@@ -180,21 +180,21 @@ model MarketRequest {
 
 model ExamPreference {
   userId  BigInt
-  eventId BigInt
+  marketId BigInt
   enabled Boolean
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  market   Market   @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@id([userId, eventId])
-  @@index([eventId])
+  @@id([userId, marketId])
+  @@index([marketId])
 }
 
 model SettlementProfit {
-  eventId BigInt
+  marketId BigInt
   userId  BigInt
   amount  BigInt
-  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  market   Market  @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@id([eventId, userId])
+  @@id([marketId, userId])
 }

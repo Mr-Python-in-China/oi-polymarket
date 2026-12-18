@@ -17,12 +17,12 @@ const groupFor = (markets: Market[], market: Market) =>
 const kindText = (market: Market) =>
   market.family ? "独立判断" : market.numeric ? "数值预测" : "互斥选项";
 
-export default function ManageEventsPage({
+export default function ManageMarketsPage({
   initial,
-  eventId,
+  marketId,
 }: {
   initial: Book;
-  eventId?: string;
+  marketId?: string;
 }) {
   const [book, setBook] = useState(initial);
   const [ready, setReady] = useState(false);
@@ -89,7 +89,7 @@ export default function ManageEventsPage({
       setBusy(false);
     }
   }
-  const market = book.markets.find((item) => item.id === eventId);
+  const market = book.markets.find((item) => item.id === marketId);
   const group = market ? groupFor(book.markets, market) : [];
   const groups = book.markets.filter(
     (item, index, items) =>
@@ -123,11 +123,11 @@ export default function ManageEventsPage({
       <header className="managementHeader">
         <Brand />
         <nav aria-label="管理导航">
-          <Link to="/admin/events">
+          <Link to="/admin/markets">
             <Icon name="list" />
             市场管理
           </Link>
-          <Link to="/admin/event/create">
+          <Link to="/admin/market/create">
             <Icon name="plus" />
             创建市场
           </Link>
@@ -144,7 +144,7 @@ export default function ManageEventsPage({
           </h1>
         </div>
         {market && !market.hidden && (
-          <Link to={"/event/" + market.id}>查看公开页面</Link>
+          <Link to={"/market/" + market.id}>查看公开页面</Link>
         )}
       </div>
       {notice && (
@@ -157,8 +157,8 @@ export default function ManageEventsPage({
           {error}
         </p>
       )}
-      {eventId && !market && <p role="alert">找不到市场，请返回管理列表。</p>}
-      {!eventId && (
+      {marketId && !market && <p role="alert">找不到市场，请返回管理列表。</p>}
+      {!marketId && (
         <>
           <div className="managementFilters">
             <label>
@@ -213,7 +213,7 @@ export default function ManageEventsPage({
                 <Link
                   className="managementRow"
                   key={item.id}
-                  to={"/admin/event/" + item.id + "/manage"}
+                  to={"/admin/market/" + item.id + "/manage"}
                 >
                   <div>
                     <strong>{item.family?.title ?? item.title}</strong>
@@ -254,7 +254,7 @@ export default function ManageEventsPage({
                 setConfirm({
                   action: {
                     kind: "setHidden",
-                    event: market.id,
+                    marketId: market.id,
                     hidden: !market.hidden,
                   },
                   title: market.hidden ? "恢复显示" : "隐藏市场",
@@ -348,7 +348,7 @@ function EventEditor({
           const data = new FormData(event.currentTarget);
           const saved = await send({
             kind: "edit",
-            event: market.id,
+            marketId: market.id,
             title: String(data.get("title")),
             description: String(data.get("description")),
             ...(market.family ? { subject: String(data.get("subject")) } : {}),
@@ -481,10 +481,10 @@ function EventEditor({
                   action: numeric
                     ? {
                         kind: "resolveValue",
-                        event: market.id,
+                        marketId: market.id,
                         value: Number(value),
                       }
-                    : { kind: "settle", event: market.id, choice: winner },
+                    : { kind: "settle", marketId: market.id, choice: winner },
                   detail:
                     "确定将「" +
                     (market.family?.option ?? market.title) +

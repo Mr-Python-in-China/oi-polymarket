@@ -5,17 +5,42 @@ import {
   loadPending,
   savePending,
   bestPrice,
+  normalizeMarketCommand,
 } from "../../app/market/orders";
 import type { Action, Choice } from "../../app/market/types";
 
 const order: Action = {
   kind: "order",
-  event: "e",
+  marketId: "e",
   choice: "c",
   side: "BUY",
   price: 200,
   quantity: 10,
 };
+test.each([
+  order,
+  { kind: "set", marketId: "e", quantity: 1 },
+  { kind: "cancelAll", marketId: "e" },
+] satisfies Action[])(
+  "reuses the pending key for a legacy $kind command",
+  (action) => {
+    const { marketId, ...fields } = action;
+    const legacy = {
+      cmd: JSON.stringify({ ...fields, event: marketId }),
+      key: "old-key",
+    };
+    expect(prepareRequest(action, [legacy])).toEqual({
+      key: "old-key",
+      rows: [legacy],
+    });
+    expect(normalizeMarketCommand({ ...action, event: marketId })).toEqual(
+      action,
+    );
+    expect(
+      normalizeMarketCommand({ ...action, event: "different" }),
+    ).toBeNull();
+  },
+);
 test("lost responses survive refresh, account changes and intervening actions; confirmed identical tickets get a new key", () => {
   const map = new Map<string, string>();
   vi.stubGlobal("sessionStorage", {
@@ -26,7 +51,7 @@ test("lost responses survive refresh, account changes and intervening actions; c
   try {
     const first = prepareRequest(order, []);
     const other = prepareRequest(
-      { kind: "set", event: "e", quantity: 1 },
+      { kind: "set", marketId: "e", quantity: 1 },
       first.rows,
     );
     savePending("a", other.rows);

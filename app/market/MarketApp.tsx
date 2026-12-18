@@ -55,7 +55,7 @@ const shortTitle = (m: Market) =>
       )[m.id] ?? m.title)
     : m.title;
 const link = (m: Market, i = 0) =>
-  "/event/" + m.id + (i ? "?outcome=" + i : "");
+  "/market/" + m.id + (i ? "?outcome=" + i : "");
 function Star({ active, change }: { active: boolean; change: () => void }) {
   return (
     <button
@@ -331,15 +331,15 @@ function Featured({
     </div>
   );
 }
-function readView(book: Book, search: string, eventId?: string) {
+function readView(book: Book, search: string, marketId?: string) {
   const p = new URLSearchParams(search);
   const requested = Number(p.get("outcome"));
-  const market = eventId
-    ? book.markets.find((m) => m.id === eventId)
+  const market = marketId
+    ? book.markets.find((m) => m.id === marketId)
     : undefined;
   return {
-    eventId,
-    mode: eventId
+    marketId,
+    mode: marketId
       ? "detail"
       : p.has("leaderboard")
         ? "leaderboard"
@@ -363,19 +363,19 @@ function readView(book: Book, search: string, eventId?: string) {
 export function MarketApp({
   initial,
   initialSearch = "",
-  eventId: initialEvent,
+  marketId: initialMarket,
   execute,
 }: {
   initial: Book;
   initialSearch?: string;
-  eventId?: string;
+  marketId?: string;
   execute: Execute;
 }) {
   const [first] = useState(() =>
-    readView(initial, initialSearch, initialEvent),
+    readView(initial, initialSearch, initialMarket),
   );
   const [book, setBook] = useState(initial),
-    [eventId, setEventId] = useState(first.eventId),
+    [marketId, setMarketId] = useState(first.marketId),
     [query, setQuery] = useState(first.query),
     [category, setCategory] = useState(first.category),
     [filter, setFilter] = useState(first.filter),
@@ -395,11 +395,11 @@ export function MarketApp({
     lock = useRef(false),
     version = useRef(0);
   const { viewer, markets, now } = book;
-  const m = eventId ? markets.find((v) => v.id === eventId) : undefined;
+  const m = marketId ? markets.find((v) => v.id === marketId) : undefined;
   const live = useRef(initial);
   const lastRead = useRef(0);
   function showView(next: ReturnType<typeof readView>) {
-    setEventId(next.eventId);
+    setMarketId(next.marketId);
     setMode(next.mode);
     setChoice(next.choice);
     setCategory(next.category);
@@ -416,7 +416,7 @@ export function MarketApp({
   function navigate(path: string, data = book) {
     const url = new URL(path, location.href);
     const id = url.pathname.split("/")[2];
-    if (!data.preview && (eventId || id)) {
+    if (!data.preview && (marketId || id)) {
       location.assign(path);
       return;
     }
@@ -449,7 +449,7 @@ export function MarketApp({
       a.hash
     )
       return;
-    if (a.pathname !== "/" && !/^\/event\/\d+$/.test(a.pathname)) return;
+    if (a.pathname !== "/" && !/^\/market\/\d+$/.test(a.pathname)) return;
     e.preventDefault();
     navigate(a.pathname + a.search);
   }
@@ -638,7 +638,7 @@ export function MarketApp({
       live.current = res.book;
       setBook(res.book);
       setNotice(res.message || "操作已完成");
-      if (res.created) navigate("/event/" + res.created, res.book);
+      if (res.created) navigate("/market/" + res.created, res.book);
       return true;
     } catch {
       setError("未收到操作确认，请先核对结果。");
@@ -738,12 +738,12 @@ export function MarketApp({
               ref={input}
               autoComplete="off"
               spellCheck="false"
-              placeholder="搜索赛事或关键词"
+              placeholder="搜索市场或关键词"
               aria-label="搜索市场"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                if (!eventId) {
+                if (!marketId) {
                   if (mode !== "home" || location.search)
                     history.replaceState(history.state, "", "/");
                   setMode("home");
@@ -753,7 +753,7 @@ export function MarketApp({
                 setLimit(12);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && eventId)
+                if (e.key === "Enter" && marketId)
                   navigate("/?q=" + encodeURIComponent(query));
                 if (e.key === "Escape") setQuery("");
               }}
@@ -769,7 +769,7 @@ export function MarketApp({
             ) : (
               <kbd>/</kbd>
             )}
-            {eventId && query && (
+            {marketId && query && (
               <div className="suggestions">
                 {markets
                   .filter((v) =>
@@ -821,8 +821,8 @@ export function MarketApp({
                 href={
                   "/login?redirectTo=" +
                   encodeURIComponent(
-                    eventId
-                      ? "/event/" + eventId
+                    marketId
+                      ? "/market/" + marketId
                       : mode === "leaderboard"
                         ? "/?leaderboard=1"
                         : "/",
@@ -922,7 +922,7 @@ export function MarketApp({
                   ])}
                 />
                 {viewer?.admin && (
-                  <Link to="/admin/events">
+                  <Link to="/admin/markets">
                     <Icon name="settings" size={18} />
                     管理市场
                   </Link>
@@ -1297,7 +1297,7 @@ export function MarketApp({
               </p>
               {book.preview && (
                 <p>
-                  当前为个人试用空间，示例赛事、历史行情和对手挂单均为模拟数据。新建市场默认没有对手挂单。
+                  当前为个人试用空间，示例市场、历史行情和对手挂单均为模拟数据。新建市场默认没有对手挂单。
                 </p>
               )}
             </div>
@@ -1310,7 +1310,7 @@ export function MarketApp({
                 const form = new FormData(e.currentTarget);
                 void send({
                   kind: "set",
-                  event: m.id,
+                  marketId: m.id,
                   quantity:
                     Number(form.get("quantity")) *
                     Number(form.get("direction")),
@@ -1356,7 +1356,11 @@ export function MarketApp({
                   className="primary"
                   disabled={busy}
                   onClick={() =>
-                    send({ kind: "settle", event: m.id, choice: selected.id })
+                    send({
+                      kind: "settle",
+                      marketId: m.id,
+                      choice: selected.id,
+                    })
                   }
                 >
                   确认结算「{selected.title}」

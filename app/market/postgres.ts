@@ -43,7 +43,7 @@ export async function readStandings(who: bigint): Promise<Standing[]> {
 function orderRow(o: DatabaseOrder) {
   return {
     id: String(o.id),
-    event: String(o.eventId),
+    marketId: String(o.marketId),
     choice: String(o.choiceId),
     side: o.side,
     price: o.price,
@@ -56,13 +56,13 @@ function orderRow(o: DatabaseOrder) {
 }
 export async function readHistory(
   userId: bigint,
-  eventId?: bigint,
+  marketId?: bigint,
   before?: bigint,
 ) {
   const rows = await prisma.order.findMany({
     where: {
       userId,
-      eventId,
+      marketId,
       id: before ? { lt: before } : undefined,
       status: { in: ["FILLED", "CANCELLED"] },
     },
@@ -80,7 +80,7 @@ export async function readBook(includeHidden = false): Promise<Book> {
   await prisma.$executeRaw`SELECT expire_exam_orders()`;
   return prisma.$transaction(
     async (tx) => {
-      const items = await tx.event.findMany({
+      const items = await tx.market.findMany({
         where: includeHidden ? undefined : { hidden: false },
         orderBy: { id: "desc" },
         include: {

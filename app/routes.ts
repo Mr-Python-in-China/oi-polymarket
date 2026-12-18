@@ -11,12 +11,12 @@ export default [
   route("/oauth/callback", "routes/oauthCallback.tsx"),
   route("/register-confirmation", "routes/registerConfirmation.tsx"),
   route("/", "routes/index.tsx"),
-  route("/event/:eventId", "routes/event.tsx"),
+  route("/market/:marketId", "routes/market.tsx"),
   ...prefix("/admin", [
     layout("routes/admin/layout.tsx", [
-      route("/events", "routes/admin/events.tsx"),
-      route("/event/:eventId/manage", "routes/admin/event/manage.tsx"),
-      route("/event/create", "routes/admin/event/create.tsx"),
+      route("/markets", "routes/admin/markets.tsx"),
+      route("/market/:marketId/manage", "routes/admin/market/manage.tsx"),
+      route("/market/create", "routes/admin/market/create.tsx"),
     ]),
   ]),
 ] satisfies RouteConfig;

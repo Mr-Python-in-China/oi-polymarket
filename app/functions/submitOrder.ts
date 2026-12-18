@@ -8,7 +8,7 @@ import { getUser } from "~/utils/getUser";
 
 const positiveId = z.bigint().positive().max(9223372036854775807n);
 const dataZ = z.object({
-  eventId: positiveId,
+  marketId: positiveId,
   choiceId: positiveId,
   side: z.enum(["BUY", "SELL"]),
   price: z.number().int().min(0).max(1000),
@@ -23,7 +23,7 @@ export default async function submitOrder(unsafeData: unknown) {
   const [order] = await prisma.$queryRawTyped(
     submitOrderQuery(
       user.id,
-      data.eventId,
+      data.marketId,
       data.choiceId,
       data.side,
       data.price,
