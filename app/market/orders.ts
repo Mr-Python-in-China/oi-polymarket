@@ -38,7 +38,7 @@ function commandIdentity(raw: unknown) {
   if (typeof command !== "object" || command === null) return;
   return JSON.stringify(
     Object.fromEntries(
-      Object.entries(command).toSorted(([left], [right]) =>
+      Object.entries(command).sort(([left], [right]) =>
         left.localeCompare(right),
       ),
     ),
