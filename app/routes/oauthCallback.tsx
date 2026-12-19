@@ -2,10 +2,10 @@ import { timingSafeEqual } from "node:crypto";
 
 import { redirect } from "react-router";
 
+import oauthStateZ from "~/auth/oauthState";
+import { verifyCodeforces } from "~/auth/server/codeforces";
+import { getSession } from "~/auth/server/sessions";
 import prisma from "~/db";
-import { getSession } from "~/sessions";
-import { verifyCodeforces } from "~/utils/codeforces";
-import oauthStateZ from "~/utils/oauthState";
 
 import type { Route } from "./+types/oauthCallback";
 

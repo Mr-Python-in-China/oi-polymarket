@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import { it, expect } from "vitest";
 
-import { verifyCodeforces } from "../../app/utils/codeforces";
-import state from "../../app/utils/oauthState";
+import state from "../../app/auth/oauthState";
+import { verifyCodeforces } from "../../app/auth/server/codeforces";
 
 const testKey = randomUUID();
 async function issue(exp = "1h") {

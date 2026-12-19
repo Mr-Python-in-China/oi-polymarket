@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { submitOrder as submitOrderQuery } from "~prisma/sql";
 
+import { getUser } from "~/auth/server/getUser";
 import prisma from "~/db";
-import { getUser } from "~/utils/getUser";
 
 const positiveId = z.bigint().positive().max(9223372036854775807n);
 const dataZ = z.object({

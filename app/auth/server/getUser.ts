@@ -1,8 +1,8 @@
 import { cache } from "react";
 
-import { getSession } from "~/sessions";
+import prisma from "~/db";
 
-import prisma from "../db";
+import { getSession } from "./sessions";
 
 export const getUser = cache(async () => {
   const session = getSession();

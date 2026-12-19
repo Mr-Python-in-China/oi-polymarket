@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { RouterContextProvider } from "react-router";
 import { beforeAll, afterAll, expect, test, vi } from "vitest";
 
-import type { getSession as readSession } from "../../app/sessions";
+import type { getSession as readSession } from "../../app/auth/server/sessions";
 const mock = vi.hoisted(() => ({
   findUnique: vi.fn<(input: unknown) => Promise<unknown>>(),
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -24,7 +24,8 @@ async function visit(
   cookie: string,
   change?: (session: ReturnType<typeof readSession>) => void,
 ) {
-  const { sessionMiddleware, getSession } = await import("../../app/sessions");
+  const { sessionMiddleware, getSession } =
+    await import("../../app/auth/server/sessions");
   const response = await sessionMiddleware(
     {
       request: new Request("http://localhost/", { headers: { cookie } }),

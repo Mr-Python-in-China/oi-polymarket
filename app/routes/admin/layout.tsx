@@ -1,4 +1,4 @@
-import { getUser } from "~/utils/getUser";
+import { getUser } from "~/auth/server/getUser";
 
 export const loader = async () => {
   const user = await getUser();

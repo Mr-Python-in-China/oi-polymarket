@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import z from "zod";
 
-import jsonCodec from "../../app/utils/jsonCodec";
-import oauthStateZ from "../../app/utils/oauthState";
+import jsonCodec from "../../app/auth/jsonCodec";
+import oauthStateZ from "../../app/auth/oauthState";
 
 describe("jsonCodec", () => {
   const codec = jsonCodec(z.object({ value: z.number() }));
