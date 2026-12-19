@@ -1,4 +1,4 @@
-import ManageMarketsPage from "~/components/ManageMarketsPage";
+import ManageMarketsPage from "~/admin/ManageMarketsPage";
 import { readBook } from "~/market/postgres";
 
 export async function ServerComponent() {
