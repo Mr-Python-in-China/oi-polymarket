@@ -7,11 +7,11 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { getUser } from "./auth/server/getUser";
+import { sessionMiddleware } from "./auth/server/sessions";
+import { UserContextProvider } from "./auth/ui/userContext";
 import { contextStorageMiddleware } from "./context";
 import { PageChrome } from "./market/Surface";
-import { sessionMiddleware } from "./sessions";
-import { getUser } from "./utils/getUser";
-import { UserContextProvider } from "./utils/userContext";
 
 import controls from "./market/controls.css?url";
 import stylesheet from "./market/theme.css?url";

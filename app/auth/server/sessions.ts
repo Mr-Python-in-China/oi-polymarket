@@ -2,8 +2,8 @@ import "server-only";
 import { createSessionStorage } from "react-router";
 import { createSessionMiddleware } from "remix-utils/middleware/session";
 
-import { getContext } from "./context";
-import prisma from "./db";
+import { getContext } from "~/context";
+import prisma from "~/db";
 
 type SessionData = {
   oauthNonce?: string;

@@ -17,7 +17,9 @@ vi.mock("~/db", () => ({
     return context.database;
   },
 }));
-vi.mock("~/utils/getUser", () => ({ getUser: async () => context.actor }));
+vi.mock("~/auth/server/getUser", () => ({
+  getUser: async () => context.actor,
+}));
 
 const connectionString = process.env.TEST_DATABASE_URL;
 if (!connectionString)

@@ -1,8 +1,8 @@
 import type { FC } from "react";
 import { redirect } from "react-router";
 
-import RegisterConfirmationPage from "~/components/RegisterConfirmationPage";
-import { getSession } from "~/sessions";
+import { getSession } from "~/auth/server/sessions";
+import RegisterConfirmationPage from "~/auth/ui/RegisterConfirmationPage";
 
 import type { Route } from "./+types/registerConfirmation";
 

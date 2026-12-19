@@ -3,7 +3,7 @@
 import type { FC } from "react";
 import { clientOnly$ } from "vite-env-only/macros";
 
-import oauthStateZ from "~/utils/oauthState";
+import oauthStateZ from "../oauthState";
 
 const LoginPage: FC<{
   clientId: string;

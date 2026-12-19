@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 
-import { getSession } from "~/sessions";
+import { getSession } from "~/auth/server/sessions";
 
 import type { Route } from "./+types/logout";
 export async function action({ request }: Route.ActionArgs) {

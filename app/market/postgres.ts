@@ -1,8 +1,8 @@
 import "server-only";
 import type { Order as DatabaseOrder } from "~prisma/client";
 
+import { getUser } from "~/auth/server/getUser";
 import prisma from "~/db";
-import { getUser } from "~/utils/getUser";
 
 import { payout } from "./contracts";
 import type { Book, Market, Point, Level, Side, Standing } from "./types";

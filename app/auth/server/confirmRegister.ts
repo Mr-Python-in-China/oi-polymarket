@@ -3,7 +3,8 @@
 import { register } from "~prisma/sql";
 
 import prisma from "~/db";
-import { getSession } from "~/sessions";
+
+import { getSession } from "./sessions";
 
 export default async function confirmRegister() {
   const session = getSession();
