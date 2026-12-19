@@ -13,7 +13,7 @@ const auth = vi.hoisted(() => ({
 beforeEach(() => {
   auth.actor = undefined;
 });
-vi.mock("~/utils/getUser", () => ({ getUser: async () => auth.actor }));
+vi.mock("~/auth/server/getUser", () => ({ getUser: async () => auth.actor }));
 vi.mock("~/db", () => ({
   get default() {
     return db;

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~/db", () => ({ default: { market: mocks } }));
-vi.mock("~/utils/getUser", () => ({ getUser: mocks.getUser }));
+vi.mock("~/auth/server/getUser", () => ({ getUser: mocks.getUser }));
 
 const input = {
   title: "Event",

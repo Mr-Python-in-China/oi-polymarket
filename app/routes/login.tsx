@@ -1,9 +1,9 @@
 import type { FC } from "react";
 import { redirect } from "react-router";
 
-import LoginPage from "~/components/LoginPage";
-import { getSession } from "~/sessions";
-import { getUser } from "~/utils/getUser";
+import { getUser } from "~/auth/server/getUser";
+import { getSession } from "~/auth/server/sessions";
+import LoginPage from "~/auth/ui/LoginPage";
 
 import type { Route } from "./+types/login";
 

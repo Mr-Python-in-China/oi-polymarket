@@ -7,7 +7,7 @@ import {
   useSearchParams,
 } from "react-router";
 
-import confirmRegister from "~/functions/confirmRegister";
+import confirmRegister from "../server/confirmRegister";
 
 const RegisterConfirmationPage: FC<{
   codeforcesHandle: string;

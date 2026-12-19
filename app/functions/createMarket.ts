@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 
+import { getUser } from "~/auth/server/getUser";
 import prisma from "~/db";
-import { getUser } from "~/utils/getUser";
 
 const dataZ = z.object({
   title: z.string().trim().min(1).max(120),
