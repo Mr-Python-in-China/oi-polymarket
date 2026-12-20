@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { bestPrice } from "~/trading/bestPrice";
+
 import { Badge, Coin, Icon } from "./art";
 import {
   implied,
@@ -12,7 +14,6 @@ import {
   quotePrice,
 } from "./contracts";
 import { MarketForm, Stepper } from "./Fields";
-import { bestPrice } from "./orders";
 import {
   openOrder,
   number,

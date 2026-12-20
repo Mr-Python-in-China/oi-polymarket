@@ -1,13 +1,13 @@
 import { test, expect, vi } from "vitest";
 
+import { normalizeMarketCommand } from "../../app/market/commands";
+import type { Action, Choice } from "../../app/market/types";
+import { bestPrice } from "../../app/trading/bestPrice";
 import {
   prepareRequest,
   loadPending,
   savePending,
-  bestPrice,
-  normalizeMarketCommand,
-} from "../../app/market/orders";
-import type { Action, Choice } from "../../app/market/types";
+} from "../../app/trading/pendingRequests";
 
 const order: Action = {
   kind: "order",
