@@ -3,8 +3,9 @@ import { useRef, useState } from "react";
 
 import { marketAction } from "~/functions/market";
 import { Brand } from "~/market/art";
-import { CreateForm } from "~/market/Trading";
 import type { Action } from "~/market/types";
+
+import { CreateForm } from "./MarketForms";
 
 export default function CreateMarketPage() {
   const [busy, waiting] = useState(false);
