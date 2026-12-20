@@ -1,5 +1,5 @@
 import ManageUsersPage from "~/admin/ManageUsersPage";
-import { listAdminGrants, listUsers } from "~/functions/adminUsers";
+import { listAdminGrants, listUsers } from "~/admin/server/adminUsers";
 
 import type { Route } from "./+types/users";
 

@@ -1,8 +1,6 @@
 "use client";
 import { useLocation } from "react-router";
 
-import { marketAction } from "~/functions/market";
-
 import { MarketApp } from "./MarketApp";
 import type { Book } from "./types";
 export default function MarketHost({
@@ -14,11 +12,6 @@ export default function MarketHost({
 }) {
   const { search } = useLocation();
   return (
-    <MarketApp
-      initialSearch={search}
-      initial={initial}
-      marketId={marketId}
-      execute={marketAction}
-    />
+    <MarketApp initialSearch={search} initial={initial} marketId={marketId} />
   );
 }

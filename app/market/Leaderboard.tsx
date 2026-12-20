@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Coin, Icon } from "./art";
-import { type Book, type Execute, number, timeText } from "./types";
+import { getMarketStandings } from "./server/queries";
+import { type Book, number, timeText } from "./types";
 import { type Metric, rank } from "./valuation";
 
 const pageSize = 25;
@@ -177,11 +178,9 @@ function RankingHelp() {
 
 export function Leaderboard({
   book,
-  execute,
   portfolio,
 }: {
   book: Book;
-  execute: Execute;
   portfolio: () => void;
 }) {
   const [metric, setMetric] = useState<Metric>("profit");
@@ -208,7 +207,7 @@ export function Leaderboard({
     if (!name || book.preview) return;
     let stale = false;
     setFailed(false);
-    void execute({ kind: "standings" })
+    void getMarketStandings()
       .then((r) => {
         if (stale) return;
         if (!r.standings) throw Error();
@@ -220,7 +219,7 @@ export function Leaderboard({
     return () => {
       stale = true;
     };
-  }, [name, book.preview, book.now, execute, refresh]);
+  }, [name, book.preview, book.now, refresh]);
   const standings = book.preview
     ? book.standings
     : data?.name === name && data

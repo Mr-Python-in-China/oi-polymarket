@@ -8,7 +8,7 @@ import {
   listAdminGrants,
   listUsers,
   grantAdmin,
-} from "../../app/functions/adminUsers";
+} from "../../app/admin/server/adminUsers";
 import { loader as adminPage } from "../../app/routes/admin/layout";
 import { PrismaClient } from "../../prisma/generated/client";
 

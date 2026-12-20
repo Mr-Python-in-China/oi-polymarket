@@ -6,14 +6,20 @@ import { payout, validValue } from "~/market/contracts";
 import { choicesFor, MarketForm, Pick, RulesInput } from "~/market/Fields";
 import {
   categories,
-  type Action,
+  type CreateMarketInput,
   type Market,
   type Structure,
 } from "~/market/types";
 
-type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
-
-export function ResolveValue({ m, send, busy }: Controls & { m: Market }) {
+export function ResolveValue({
+  m,
+  resolve,
+  busy,
+}: {
+  m: Market;
+  resolve: (input: { marketId: string; value: number }) => Promise<boolean>;
+  busy: boolean;
+}) {
   const [value, set] = useState("");
   const b = m.numeric;
   if (!b) return null;
@@ -25,8 +31,7 @@ export function ResolveValue({ m, send, busy }: Controls & { m: Market }) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        if (pay && !busy)
-          void send({ kind: "resolveValue", marketId: m.id, value: x });
+        if (pay && !busy) void resolve({ marketId: m.id, value: x });
       }}
     >
       <b>{m.title}</b>
@@ -58,7 +63,13 @@ export function ResolveValue({ m, send, busy }: Controls & { m: Market }) {
     </MarketForm>
   );
 }
-export function CreateForm({ send, busy }: Controls) {
+export function CreateForm({
+  create,
+  busy,
+}: {
+  create: (input: CreateMarketInput) => Promise<boolean>;
+  busy: boolean;
+}) {
   const [structure, change] = useState<Structure>("single");
   const [rangeError, setRangeError] = useState("");
   const [options, setOptions] = useState(["是", "否"]);
@@ -81,8 +92,7 @@ export function CreateForm({ send, busy }: Controls) {
           return;
         }
         setRangeError("");
-        void send({
-          kind: "create",
+        void create({
           structure,
           bounds,
           title: String(data.get("title")),

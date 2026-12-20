@@ -3,10 +3,75 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { test, afterAll, beforeEach, expect, vi } from "vitest";
 
-import listMarkets from "../../app/functions/listMarkets";
-import { marketAction } from "../../app/functions/market";
 import { readBook } from "../../app/market/postgres";
+import listMarkets from "../../app/market/server/listMarkets";
+import {
+  createMarket,
+  editMarket,
+  resolveMarketValue,
+  setMarketHidden,
+  settleMarket,
+} from "../../app/market/server/management";
+import {
+  getMarketBook,
+  getManagedMarkets,
+  getMarketHistory,
+  getMarketReceipt,
+  getMarketStandings,
+} from "../../app/market/server/queries";
+import {
+  cancelMarketOrder,
+  cancelMarketOrders,
+  exchangeMarketShares,
+  placeMarketOrder,
+  setMarketPreference,
+} from "../../app/market/server/trading";
+import type { Book, Order, Standing } from "../../app/market/types";
 import { PrismaClient } from "../../prisma/generated/client";
+
+type TestResponse = Partial<{
+  book: Book;
+  committed: true;
+  uncertain: true;
+  found: boolean;
+  standings: Standing[];
+  history: Order[];
+  more: boolean;
+  error: string;
+  message: string;
+  created: string;
+}>;
+
+const operations = new Map<
+  string,
+  (input: Record<string, unknown>) => Promise<TestResponse>
+>([
+  ["create", createMarket],
+  ["edit", editMarket],
+  ["setHidden", setMarketHidden],
+  ["settle", settleMarket],
+  ["resolveValue", resolveMarketValue],
+  ["order", placeMarketOrder],
+  ["cancel", cancelMarketOrder],
+  ["cancelAll", cancelMarketOrders],
+  ["set", exchangeMarketShares],
+  ["preference", setMarketPreference],
+  ["manage", getManagedMarkets],
+  ["standings", getMarketStandings],
+  ["history", getMarketHistory],
+  ["receipt", ({ key }) => getMarketReceipt(key)],
+]);
+
+const marketAction = ({
+  kind,
+  ...input
+}: { kind?: string } & Record<string, unknown> = {}): Promise<TestResponse> => {
+  if (kind === undefined) return getMarketBook().then((book) => ({ book }));
+  const call = operations.get(kind);
+  if (!call) throw new Error(`Unknown test operation: ${kind}`);
+  return call(input);
+};
+
 const auth = vi.hoisted(() => ({
   actor: undefined as undefined | { id: bigint; role: string },
 }));

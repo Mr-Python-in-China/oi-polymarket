@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import submitOrder from "../../app/functions/submitOrder";
+import submitOrder from "../../app/market/server/submitOrder";
 import { PrismaClient } from "../../prisma/generated/client";
 import { submitOrder as query } from "../../prisma/generated/sql";
 
