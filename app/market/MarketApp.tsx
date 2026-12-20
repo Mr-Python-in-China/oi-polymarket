@@ -923,6 +923,12 @@ export function MarketApp({
                     管理市场
                   </Link>
                 )}
+                {viewer?.admin && !book.preview && (
+                  <Link to="/admin/users">
+                    <Icon name="user" size={18} />
+                    用户管理
+                  </Link>
+                )}
                 {viewer?.admin && (
                   <button className="primary" onClick={() => dialog("create")}>
                     <Icon name="plus" size={18} />

@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { marketAction } from "~/functions/market";
-import { Brand, Icon } from "~/market/art";
+import { Icon } from "~/market/art";
 import { payout, settled, validValue } from "~/market/contracts";
 import { Sheet } from "~/market/Surface";
 import { type Action, type Book, type Market, timeText } from "~/market/types";
 
-import "./management.css";
+import ManagementHeader from "./ManagementHeader";
 
 const groupFor = (markets: Market[], market: Market) =>
   market.family
@@ -120,22 +120,7 @@ export default function ManageMarketsPage({
   });
   return (
     <main className="oi management">
-      <header className="managementHeader">
-        <Brand />
-        <nav aria-label="管理导航">
-          <Link to="/admin/markets">
-            <Icon name="list" />
-            市场管理
-          </Link>
-          <Link to="/admin/market/create">
-            <Icon name="plus" />
-            创建市场
-          </Link>
-          <button type="button" onClick={refresh} disabled={busy}>
-            刷新
-          </button>
-        </nav>
-      </header>
+      <ManagementHeader refresh={refresh} busy={busy} />
       <div className="managementHeading">
         <div>
           <p className="managementMeta">管理员</p>

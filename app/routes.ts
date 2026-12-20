@@ -14,6 +14,7 @@ export default [
   route("/market/:marketId", "routes/market.tsx"),
   ...prefix("/admin", [
     layout("routes/admin/layout.tsx", [
+      route("/users", "routes/admin/users.tsx"),
       route("/markets", "routes/admin/markets.tsx"),
       route("/market/:marketId/manage", "routes/admin/market/manage.tsx"),
       route("/market/create", "routes/admin/market/create.tsx"),

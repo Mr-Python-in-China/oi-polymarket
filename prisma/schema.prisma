@@ -30,11 +30,23 @@ model User {
   initialMoney    BigInt?
   autoCancel      Boolean            @default(true)
   examPreferences ExamPreference[]
+  grantsIssued    AdminGrant[]       @relation("GrantIssuer")
+  adminGrant      AdminGrant?        @relation("GrantRecipient")
 
   positions Position[]
   requests  MarketRequest[]
   markets    Market[]
   orders    Order[]
+}
+
+model AdminGrant {
+  targetId  BigInt   @id
+  actorId   BigInt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  target    User     @relation("GrantRecipient", fields: [targetId], references: [id], onDelete: Restrict)
+  actor     User     @relation("GrantIssuer", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt, targetId])
 }
 
 model Market {
