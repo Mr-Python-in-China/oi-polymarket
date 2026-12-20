@@ -22,6 +22,12 @@
   align-items: center;
   gap: 6px;
 }
+.managementHeader nav :is(a[aria-current], a:hover, button:hover) {
+  color: var(--blue);
+}
+.managementHeader {
+  padding-bottom: 16px;
+}
 .managementHeading {
   margin: 32px 0 24px;
 }
@@ -170,5 +176,15 @@
   }
   .managementSummary button {
     margin-left: 0;
+  }
+}
+@media (max-width: 360px) {
+  .managementHeader nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .managementHeader nav svg {
+    display: none;
   }
 }

@@ -598,6 +598,20 @@ body {
 }
 .oi .toolbar {
   margin-bottom: 17px;
+  flex-wrap: wrap;
+}
+.oi .tools {
+  flex-wrap: wrap;
+}
+.oi .tools a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.oi .tools a:hover {
+  color: var(--blue);
 }
 .oi .filters {
   gap: 5px;
