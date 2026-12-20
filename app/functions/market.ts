@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { getUser } from "~/auth/server/getUser";
 import prisma from "~/db";
+import { normalizeMarketCommand, orderMessage } from "~/market/commands";
 import { validBounds, validValue, toCents } from "~/market/contracts";
-import { normalizeMarketCommand, orderMessage } from "~/market/orders";
 import { readBook, readStandings, readHistory } from "~/market/postgres";
 import { type ResponseData, categories } from "~/market/types";
 

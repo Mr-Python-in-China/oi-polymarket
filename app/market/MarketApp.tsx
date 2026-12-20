@@ -9,19 +9,19 @@ import {
 import { Link } from "react-router";
 
 import { CreateForm, ResolveValue } from "~/admin/MarketForms";
-
-import { Icon, Badge, Coin, Brand, Trend } from "./art";
-import { Comparison } from "./Comparison";
-import { settled, implied, marketValue, quoteText } from "./contracts";
-import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
-import { Leaderboard } from "./Leaderboard";
 import {
   pendingLabel,
   loadPending,
   savePending,
   prepareRequest,
   type Pending,
-} from "./orders";
+} from "~/trading/pendingRequests";
+
+import { Icon, Badge, Coin, Brand, Trend } from "./art";
+import { Comparison } from "./Comparison";
+import { settled, implied, marketValue, quoteText } from "./contracts";
+import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
+import { Leaderboard } from "./Leaderboard";
 import { PageChrome, Sheet, CategoryNav } from "./Surface";
 import { OrderPanel, Portfolio, Orders } from "./Trading";
 import {
