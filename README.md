@@ -2,6 +2,16 @@
 
 面向算法竞赛的虚拟金牌预测市场。使用 React Router RSC、React 19、TypeScript、Prisma 与 PostgreSQL 18。金牌仅用于模拟，不支持充值、提现或现金兑换。
 
+## 源码目录
+
+- `app/routes/`：路由入口，处理路由级数据加载、跳转和权限检查。
+- `app/market/`：市场浏览、盘口和行情、合约规则及市场页面状态。
+- `app/trading/`：下单与撤单界面、资产视图、最优报价和待确认请求。
+- `app/admin/`：建市、市场管理和数值结算表单。
+- `app/auth/`：登录、注册、会话和当前用户上下文。
+- `app/functions/`：市场查询与写入的服务端入口。
+- `prisma/`：数据库模型、迁移和 SQL；`test/` 按单测和集成测试分组。
+
 ## 本地运行
 
 项目使用 `.nvmrc` 中的 Node.js 版本和 `package.json` 固定的 pnpm 版本。先创建两个不同的 PostgreSQL 18 数据库。已有环境升级前先阅读下面的迁移说明。

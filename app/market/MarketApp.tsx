@@ -16,6 +16,7 @@ import {
   prepareRequest,
   type Pending,
 } from "~/trading/pendingRequests";
+import { OrderPanel, Portfolio, Orders } from "~/trading/Trading";
 
 import { Icon, Badge, Coin, Brand, Trend } from "./art";
 import { Comparison } from "./Comparison";
@@ -23,7 +24,6 @@ import { settled, implied, marketValue, quoteText } from "./contracts";
 import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
 import { PageChrome, Sheet, CategoryNav } from "./Surface";
-import { OrderPanel, Portfolio, Orders } from "./Trading";
 import {
   type Action,
   type Book,
