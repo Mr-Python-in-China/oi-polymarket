@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
-import { bestPrice } from "~/trading/bestPrice";
-
-import { Badge, Coin, Icon } from "./art";
+import { Badge, Coin, Icon } from "~/market/art";
 import {
   implied,
   marketValue,
@@ -12,8 +10,8 @@ import {
   settled,
   validQuote,
   quotePrice,
-} from "./contracts";
-import { MarketForm, Stepper } from "./Fields";
+} from "~/market/contracts";
+import { MarketForm, Stepper } from "~/market/Fields";
 import {
   openOrder,
   number,
@@ -24,8 +22,10 @@ import {
   type Book,
   type Market,
   type Side,
-} from "./types";
-import { wallet } from "./valuation";
+} from "~/market/types";
+import { wallet } from "~/market/valuation";
+
+import { bestPrice } from "./bestPrice";
 type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
 type Common = Controls & { book: Book };
 function ExamControl({
