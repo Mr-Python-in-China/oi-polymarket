@@ -15,6 +15,7 @@ import {
   savePending,
   prepareRequest,
   type Pending,
+  type PendingCommand,
 } from "~/trading/pendingRequests";
 import { OrderPanel, Portfolio, Orders } from "~/trading/Trading";
 
@@ -23,13 +24,26 @@ import { Comparison } from "./Comparison";
 import { settled, implied, marketValue, quoteText } from "./contracts";
 import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
+import {
+  createMarket,
+  resolveMarketValue,
+  settleMarket,
+} from "./server/management";
+import { getMarketBook, getMarketReceipt } from "./server/queries";
+import {
+  cancelMarketOrder,
+  cancelMarketOrders,
+  exchangeMarketShares,
+  placeMarketOrder,
+  setMarketPreference,
+} from "./server/trading";
 import { PageChrome, Sheet, CategoryNav } from "./Surface";
 import {
-  type Action,
   type Book,
   type Choice,
-  type Execute,
+  type MutationResult,
   type Market,
+  type MarketOrderInput,
   type Side,
   categories,
   number,
@@ -360,12 +374,10 @@ export function MarketApp({
   initial,
   initialSearch = "",
   marketId: initialMarket,
-  execute,
 }: {
   initial: Book;
   initialSearch?: string;
   marketId?: string;
-  execute: Execute;
 }) {
   const [first] = useState(() =>
     readView(initial, initialSearch, initialMarket),
@@ -493,10 +505,8 @@ export function MarketApp({
       const v = version.current;
       pending = true;
       try {
-        const r = await execute();
+        const next = await getMarketBook();
         if (disposed || version.current !== v || lock.current) return;
-        if (r.error || (!r.book && !r.checkedAt)) throw new Error();
-        const next = r.book ?? { ...live.current, now: r.checkedAt! };
         live.current = next;
         lastRead.current = Date.now();
         startTransition(() => {
@@ -581,14 +591,14 @@ export function MarketApp({
     setBusy(true);
     setError("");
     try {
-      const r = await execute({ kind: "receipt", key: entry.key });
-      if (r.found) {
+      const r = await getMarketReceipt(entry.key);
+      if ("found" in r && r.found) {
         persist(pending.filter((p) => p.key !== entry.key));
         setNotice(r.message || "已收到原操作回执");
         setReceipt("");
       } else
         setReceipt(
-          r.found === false
+          "found" in r && r.found === false
             ? "暂未查到回执，按原参数重试将沿用原编号"
             : "暂时无法核对，请稍后重试",
         );
@@ -600,30 +610,39 @@ export function MarketApp({
       window.dispatchEvent(new Event("oi:boundary"));
     }
   }
-  async function send(action: Action) {
+  async function submit<Result extends MutationResult>(
+    apply: () => Promise<Result>,
+    {
+      request,
+      closeModal = true,
+      onRefresh,
+    }: {
+      request?: ReturnType<typeof prepareRequest>;
+      closeModal?: boolean;
+      onRefresh?: (result: Result, book: Book) => void;
+    } = {},
+  ) {
     if (lock.current) return false;
     lock.current = true;
     version.current++;
     setBusy(true);
     setError("");
-    const request = prepareRequest(action, pending);
-    const { key } = request;
-    persist(request.rows);
+    if (request) persist(request.rows);
     const finish = () => {
-      persist(request.rows.filter((p) => p.key !== key));
+      if (request)
+        persist(request.rows.filter((entry) => entry.key !== request.key));
       setReceipt("");
     };
     try {
-      const res = await execute({ ...action, key });
-      if (res.uncertain) throw Error();
-      if (res.error) {
+      const res = await apply();
+      if (!res.committed) {
+        if (res.uncertain) throw Error();
         finish();
         setError(res.error);
         return false;
       }
-      if (!res.book && !res.committed) throw Error();
       finish();
-      if (action.kind !== "preference") setModal("");
+      if (closeModal) setModal("");
       if (!res.book) {
         setError(
           (res.message || "操作成功") + "。行情未刷新，请刷新页面，勿重复提交",
@@ -634,7 +653,7 @@ export function MarketApp({
       live.current = res.book;
       setBook(res.book);
       setNotice(res.message || "操作已完成");
-      if (res.created) navigate("/market/" + res.created, res.book);
+      onRefresh?.(res, res.book);
       return true;
     } catch {
       setError("未收到操作确认，请先核对结果。");
@@ -644,12 +663,34 @@ export function MarketApp({
       setBusy(false);
     }
   }
+  function submitTracked<Result extends MutationResult>(
+    command: PendingCommand,
+    apply: (key: string) => Promise<Result>,
+    onRefresh?: (result: Result, book: Book) => void,
+  ) {
+    if (lock.current) return Promise.resolve(false);
+    const request = prepareRequest(command, pending);
+    return submit(() => apply(request.key), { request, onRefresh });
+  }
   const choose = (i: number) => {
     setChoice(i);
     setError("");
     setHint(null);
   };
-  const actions = { send, busy, execute };
+  const actions = {
+    busy,
+    placeOrder: (input: MarketOrderInput) =>
+      submitTracked({ kind: "order", ...input }, (key) =>
+        placeMarketOrder({ ...input, key }),
+      ),
+    cancelOrder: (id: string) => submit(() => cancelMarketOrder({ id })),
+    cancelOrders: (marketId: string) =>
+      submitTracked({ kind: "cancelAll", marketId }, (key) =>
+        cancelMarketOrders({ marketId, key }),
+      ),
+    setPreference: (input: { marketId?: string; enabled: boolean | null }) =>
+      submit(() => setMarketPreference(input), { closeModal: false }),
+  };
   const ranked = useMemo(
     () =>
       mode === "home" &&
@@ -976,7 +1017,7 @@ export function MarketApp({
             )}
           </>
         ) : mode === "leaderboard" ? (
-          <Leaderboard execute={execute} book={book} portfolio={portfolio} />
+          <Leaderboard book={book} portfolio={portfolio} />
         ) : mode === "portfolio" && viewer ? (
           <Portfolio {...actions} book={book} leaderboard={leaderboard} />
         ) : m && selected ? (
@@ -1223,7 +1264,21 @@ export function MarketApp({
           }
           close={() => dialog("")}
         >
-          {modal === "create" && viewer?.admin && <CreateForm {...actions} />}
+          {modal === "create" && viewer?.admin && (
+            <CreateForm
+              busy={busy}
+              create={(input) =>
+                submitTracked(
+                  { kind: "create", ...input },
+                  (key) => createMarket({ ...input, key }),
+                  (result, book) => {
+                    if (result.committed)
+                      navigate("/market/" + result.created, book);
+                  },
+                )
+              }
+            />
+          )}
           {modal === "account" && viewer && (
             <div className="stack">
               <strong>
@@ -1310,13 +1365,15 @@ export function MarketApp({
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
-                void send({
-                  kind: "set",
+                const input = {
                   marketId: m.id,
                   quantity:
                     Number(form.get("quantity")) *
                     Number(form.get("direction")),
-                });
+                };
+                void submitTracked({ kind: "set", ...input }, (key) =>
+                  exchangeMarketShares({ ...input, key }),
+                );
               }}
             >
               <p>
@@ -1347,7 +1404,11 @@ export function MarketApp({
             modal === "settle" &&
             selected &&
             (m.numeric ? (
-              <ResolveValue m={m} {...actions} />
+              <ResolveValue
+                m={m}
+                busy={busy}
+                resolve={(input) => submit(() => resolveMarketValue(input))}
+              />
             ) : (
               <div className="stack">
                 <p>
@@ -1358,11 +1419,12 @@ export function MarketApp({
                   className="primary"
                   disabled={busy}
                   onClick={() =>
-                    send({
-                      kind: "settle",
-                      marketId: m.id,
-                      choice: selected.id,
-                    })
+                    submit(() =>
+                      settleMarket({
+                        marketId: m.id,
+                        choice: selected.id,
+                      }),
+                    )
                   }
                 >
                   确认结算「{selected.title}」

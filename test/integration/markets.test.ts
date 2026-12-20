@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import createMarket from "../../app/functions/createMarket";
-import listMarkets from "../../app/functions/listMarkets";
+import createMarket from "../../app/market/server/createMarket";
+import listMarkets from "../../app/market/server/listMarkets";
 import { PrismaClient, type Prisma } from "../../prisma/generated/client";
 
 const context = vi.hoisted(() => ({

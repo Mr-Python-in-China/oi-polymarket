@@ -2,13 +2,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { marketAction } from "~/functions/market";
 import { Icon } from "~/market/art";
 import { payout, settled, validValue } from "~/market/contracts";
+import {
+  editMarket,
+  resolveMarketValue,
+  setMarketHidden,
+  settleMarket,
+} from "~/market/server/management";
+import { getManagedMarkets } from "~/market/server/queries";
 import { Sheet } from "~/market/Surface";
-import { type Action, type Book, type Market, timeText } from "~/market/types";
+import {
+  type Book,
+  type Market,
+  type MutationResult,
+  timeText,
+} from "~/market/types";
 
 import ManagementHeader from "./ManagementHeader";
+
+type Mutation = () => Promise<MutationResult>;
+type Confirmation = { apply: Mutation; title: string; detail: string };
 
 const groupFor = (markets: Market[], market: Market) =>
   market.family
@@ -36,18 +50,14 @@ export default function ManageMarketsPage({
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("all");
   const [visibility, setVisibility] = useState("all");
-  const [confirm, setConfirm] = useState<{
-    action: Action;
-    title: string;
-    detail: string;
-  } | null>(null);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
   async function refresh() {
     if (active.current) return;
     active.current = true;
     setBusy(true);
     setError("");
     try {
-      const result = await marketAction({ kind: "manage" });
+      const result = await getManagedMarkets();
       if (!result.book) throw new Error(result.error ?? "刷新失败");
       setBook(result.book);
       setStale(false);
@@ -58,21 +68,21 @@ export default function ManageMarketsPage({
       setBusy(false);
     }
   }
-  async function send(action: Action) {
+  async function send(apply: Mutation) {
     if (active.current || stale) return false;
     active.current = true;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const result = await marketAction(action);
+      const result = await apply();
       if (!result.committed) {
         setError(result.error ?? "未收到确认，请刷新核对操作结果。");
         if (result.uncertain) setStale(true);
         return false;
       }
       setNotice(result.message ?? "操作成功");
-      const updated = await marketAction({ kind: "manage" }).catch(() => null);
+      const updated = await getManagedMarkets().catch(() => null);
       if (updated?.book) setBook(updated.book);
       else {
         setStale(true);
@@ -237,11 +247,11 @@ export default function ManageMarketsPage({
               disabled={busy || stale || !group.every(settled)}
               onClick={() =>
                 setConfirm({
-                  action: {
-                    kind: "setHidden",
-                    marketId: market.id,
-                    hidden: !market.hidden,
-                  },
+                  apply: () =>
+                    setMarketHidden({
+                      marketId: market.id,
+                      hidden: !market.hidden,
+                    }),
                   title: market.hidden ? "恢复显示" : "隐藏市场",
                   detail: market.hidden
                     ? "恢复后，市场将重新出现在公开列表和详情中。"
@@ -289,7 +299,7 @@ export default function ManageMarketsPage({
               type="button"
               className="primary"
               disabled={busy || stale}
-              onClick={() => send(confirm.action)}
+              onClick={() => send(confirm.apply)}
             >
               {busy ? "处理中…" : "确认" + confirm.title}
             </button>
@@ -308,8 +318,8 @@ function EventEditor({
 }: {
   market: Market;
   busy: boolean;
-  send: (action: Action) => Promise<boolean>;
-  confirm: (value: { action: Action; title: string; detail: string }) => void;
+  send: (apply: Mutation) => Promise<boolean>;
+  confirm: (value: Confirmation) => void;
 }) {
   const [value, setValue] = useState("");
   const [winner, setWinner] = useState(market.choices[0]?.id ?? "");
@@ -331,19 +341,22 @@ function EventEditor({
         onSubmit={async (event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          const saved = await send({
-            kind: "edit",
-            marketId: market.id,
-            title: String(data.get("title")),
-            description: String(data.get("description")),
-            ...(market.family ? { subject: String(data.get("subject")) } : {}),
-            choices: market.choices.map((choice) => ({
-              id: choice.id,
-              title: fixedChoices
-                ? choice.title
-                : String(data.get("choice-" + choice.id)),
-            })),
-          });
+          const saved = await send(() =>
+            editMarket({
+              marketId: market.id,
+              title: String(data.get("title")),
+              description: String(data.get("description")),
+              ...(market.family
+                ? { subject: String(data.get("subject")) }
+                : {}),
+              choices: market.choices.map((choice) => ({
+                id: choice.id,
+                title: fixedChoices
+                  ? choice.title
+                  : String(data.get("choice-" + choice.id)),
+              })),
+            }),
+          );
           if (saved) setRevision((current) => current + 1);
         }}
       >
@@ -463,13 +476,14 @@ function EventEditor({
               onClick={() =>
                 confirm({
                   title: "结算",
-                  action: numeric
-                    ? {
-                        kind: "resolveValue",
-                        marketId: market.id,
-                        value: Number(value),
-                      }
-                    : { kind: "settle", marketId: market.id, choice: winner },
+                  apply: numeric
+                    ? () =>
+                        resolveMarketValue({
+                          marketId: market.id,
+                          value: Number(value),
+                        })
+                    : () =>
+                        settleMarket({ marketId: market.id, choice: winner }),
                   detail:
                     "确定将「" +
                     (market.family?.option ?? market.title) +

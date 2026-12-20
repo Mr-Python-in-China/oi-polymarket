@@ -12,28 +12,38 @@ import {
   quotePrice,
 } from "~/market/contracts";
 import { MarketForm, Stepper } from "~/market/Fields";
+import { getMarketHistory } from "~/market/server/queries";
 import {
   openOrder,
   number,
   timeText,
-  type Execute,
   type Order,
-  type Action,
   type Book,
   type Market,
+  type MarketOrderInput,
   type Side,
 } from "~/market/types";
 import { wallet } from "~/market/valuation";
 
 import { bestPrice } from "./bestPrice";
-type Controls = { send: (action: Action) => Promise<boolean>; busy: boolean };
-type Common = Controls & { book: Book };
+
+type Common = { busy: boolean; book: Book };
+type PreferenceControls = {
+  setPreference: (input: {
+    marketId?: string;
+    enabled: boolean | null;
+  }) => Promise<boolean>;
+};
+type OrderControls = {
+  cancelOrder: (id: string) => Promise<boolean>;
+  cancelOrders: (marketId: string) => Promise<boolean>;
+};
 function ExamControl({
   book,
-  send,
+  setPreference,
   busy,
   market: m,
-}: Common & { market?: Market }) {
+}: Common & PreferenceControls & { market?: Market }) {
   const viewer = book.viewer;
   if (!viewer || (m && (!m.examAt || m.examAt <= book.now))) return null;
   const enabled = m?.autoCancel ?? viewer.autoCancel;
@@ -47,8 +57,7 @@ function ExamControl({
           checked={enabled}
           disabled={busy}
           onChange={(e) =>
-            void send({
-              kind: "preference",
+            void setPreference({
               marketId: m?.id,
               enabled: e.target.checked,
             })
@@ -71,7 +80,7 @@ function ExamControl({
               disabled={busy}
               className="blue"
               onClick={() =>
-                void send({ kind: "preference", marketId: m.id, enabled: null })
+                void setPreference({ marketId: m.id, enabled: null })
               }
             >
               恢复默认
@@ -93,20 +102,23 @@ export function OrderPanel({
   choice,
   choose,
   hint,
-  send,
+  placeOrder,
+  setPreference,
   busy,
   openSet,
   openSettle,
   subjects,
-}: Common & {
-  m: Market;
-  choice: number;
-  choose: (i: number) => void;
-  hint: { price: number; side: Side } | null;
-  openSet: () => void;
-  openSettle: () => void;
-  subjects?: React.ReactNode;
-}) {
+}: Common &
+  PreferenceControls & {
+    m: Market;
+    placeOrder: (input: MarketOrderInput) => Promise<boolean>;
+    choice: number;
+    choose: (i: number) => void;
+    hint: { price: number; side: Side } | null;
+    openSet: () => void;
+    openSettle: () => void;
+    subjects?: React.ReactNode;
+  }) {
   const b = m.numeric;
   const [target, setTarget] = useState<string | null>(null);
   const [side, setSide] = useState<Side>("BUY"),
@@ -202,8 +214,7 @@ export function OrderPanel({
           onSubmit={(e) => {
             e.preventDefault();
             if (user && !busy && !insufficient && !unpriced)
-              void send({
-                kind: "order",
+              void placeOrder({
                 marketId: m.id,
                 choice: c.id,
                 side,
@@ -316,7 +327,12 @@ export function OrderPanel({
               </div>
             )}
           </div>
-          <ExamControl book={book} market={m} busy={busy} send={send} />
+          <ExamControl
+            book={book}
+            market={m}
+            busy={busy}
+            setPreference={setPreference}
+          />
           {user ? (
             <button
               className={"primary placeOrder " + (buy ? "" : "selling")}
@@ -358,10 +374,10 @@ export function OrderPanel({
 export function Orders({
   book,
   current,
-  execute,
   busy,
-  send,
-}: Common & { current?: Market; execute: Execute }) {
+  cancelOrder,
+  cancelOrders,
+}: Common & OrderControls & { current?: Market }) {
   const [only, set] = useState(true);
   const [confirming, confirm] = useState(false);
   const count = current
@@ -380,10 +396,10 @@ export function Orders({
     let stale = false;
     setLoading(true);
     setFailed(false);
-    void execute({ kind: "history", marketId: current?.id, before })
+    void getMarketHistory({ marketId: current?.id, before })
       .then((r) => {
         if (stale) return;
-        if (!r.history) throw Error();
+        if ("error" in r) throw Error();
         const history = r.history;
         setPast((old) => (before ? [...old, ...history] : history));
         setMore(!!r.more);
@@ -397,15 +413,7 @@ export function Orders({
     return () => {
       stale = true;
     };
-  }, [
-    only,
-    book.preview,
-    current?.id,
-    before,
-    attempt,
-    execute,
-    historyVersion,
-  ]);
+  }, [only, book.preview, current?.id, before, attempt, historyVersion]);
   const active = book.orders.filter(
     (o) => (!current || current.id === o.marketId) && openOrder(o),
   );
@@ -445,8 +453,7 @@ export function Orders({
                   className="soft red"
                   disabled={busy}
                   onClick={async () => {
-                    if (await send({ kind: "cancelAll", marketId: current.id }))
-                      confirm(false);
+                    if (await cancelOrders(current.id)) confirm(false);
                   }}
                 >
                   确认撤销
@@ -494,7 +501,7 @@ export function Orders({
                 <button
                   className="soft"
                   disabled={busy}
-                  onClick={() => send({ kind: "cancel", id: o.id })}
+                  onClick={() => cancelOrder(o.id)}
                 >
                   撤单
                 </button>
@@ -535,7 +542,7 @@ export function Portfolio({
   book,
   leaderboard,
   ...actions
-}: Common & { leaderboard: () => void; execute: Execute }) {
+}: Common & PreferenceControls & OrderControls & { leaderboard: () => void }) {
   const account = wallet(book.markets, book.orders, book.viewer?.balance ?? 0);
   const holdings = book.markets
     .flatMap((m) =>

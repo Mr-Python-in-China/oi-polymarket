@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import createMarket from "../../app/functions/createMarket";
-import listMarkets from "../../app/functions/listMarkets";
+import createMarket from "../../app/market/server/createMarket";
+import listMarkets from "../../app/market/server/listMarkets";
 
 const mocks = vi.hoisted(() => ({
   findMany: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),

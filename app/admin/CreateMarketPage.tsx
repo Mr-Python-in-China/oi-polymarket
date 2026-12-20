@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 
-import { marketAction } from "~/functions/market";
 import { Brand } from "~/market/art";
-import type { Action } from "~/market/types";
+import { createMarket } from "~/market/server/management";
+import type { CreateMarketInput } from "~/market/types";
 
 import { CreateForm } from "./MarketForms";
 
@@ -11,17 +11,17 @@ export default function CreateMarketPage() {
   const [busy, waiting] = useState(false);
   const [error, fail] = useState("");
   const retry = useRef<{ body: string; key: string } | null>(null);
-  async function submit(action: Action) {
-    if (busy || action.kind !== "create") return false;
-    const body = JSON.stringify(action);
+  async function submit(input: CreateMarketInput) {
+    if (busy) return false;
+    const body = JSON.stringify(input);
     const key =
       retry.current?.body === body ? retry.current.key : crypto.randomUUID();
     retry.current = { body, key };
     waiting(true);
     fail("");
     try {
-      const response = await marketAction({ ...action, key });
-      if (response.created) {
+      const response = await createMarket({ ...input, key });
+      if (response.committed) {
         location.assign("/market/" + response.created);
         return true;
       }
@@ -37,7 +37,7 @@ export default function CreateMarketPage() {
       <Brand />
       <section className="panel box">
         <h1>创建市场</h1>
-        <CreateForm busy={busy} send={submit} />
+        <CreateForm busy={busy} create={submit} />
         {error && (
           <p className="red" role="alert">
             {error}

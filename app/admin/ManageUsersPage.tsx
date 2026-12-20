@@ -7,7 +7,7 @@ import {
   grantAdmin,
   type listUsers,
   type listAdminGrants,
-} from "~/functions/adminUsers";
+} from "~/admin/server/adminUsers";
 import { Icon } from "~/market/art";
 import { Sheet } from "~/market/Surface";
 import { timeText } from "~/market/types";

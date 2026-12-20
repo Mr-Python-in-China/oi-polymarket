@@ -74,61 +74,33 @@ export const categories = [
   "训练赛",
   "其他",
 ];
-export type Query =
-  | { kind: "manage" }
-  | { kind: "standings" }
-  | { kind: "history"; marketId?: string; before?: string }
-  | { kind: "receipt"; key: string };
-export type Action = (
-  | {
-      kind: "edit";
-      marketId: string;
-      title: string;
-      description: string;
-      subject?: string;
-      choices: { id: string; title: string }[];
-    }
-  | { kind: "setHidden"; marketId: string; hidden: boolean }
-  | {
-      kind: "order";
-      marketId: string;
-      choice: string;
-      side: Side;
-      price: number;
-      quantity: number;
-    }
-  | { kind: "set"; marketId: string; quantity: number }
-  | { kind: "cancel"; id: string }
-  | { kind: "cancelAll"; marketId: string }
-  | { kind: "preference"; marketId?: string; enabled: boolean | null }
-  | { kind: "resolveValue"; marketId: string; value: number }
-  | { kind: "settle"; marketId: string; choice: string }
-  | {
-      kind: "create";
-      structure?: Structure;
-      bounds?: Bounds;
-      category: string;
-      title: string;
-      description: string;
-      deadline: number;
-      examAt?: number;
-      choices: string[];
-    }
-) & { key?: string };
-export type ResponseData = {
-  book?: Book;
-  checkedAt?: number;
-  committed?: boolean;
-  uncertain?: boolean;
-  found?: boolean;
-  standings?: Standing[];
-  history?: Order[];
-  more?: boolean;
-  error?: string;
-  message?: string;
-  created?: string;
+export type CreateMarketInput = {
+  structure?: Structure;
+  bounds?: Bounds;
+  category: string;
+  title: string;
+  description: string;
+  deadline: number;
+  examAt?: number;
+  choices: string[];
 };
-export type Execute = (command?: Action | Query) => Promise<ResponseData>;
+export type MarketOrderInput = {
+  marketId: string;
+  choice: string;
+  side: Side;
+  price: number;
+  quantity: number;
+};
+export type MutationResult<Details extends object = object> =
+  | ({
+      committed: true;
+      uncertain?: never;
+      error?: never;
+      message: string;
+      book?: Book;
+    } & Details)
+  | { committed?: never; uncertain?: never; error: string }
+  | { committed?: never; uncertain: true; error: string };
 export const openOrder = (o: Order) =>
   o.state === "OPEN" || o.state === "PARTIALLY_FILLED";
 export const pct = (price: number | null) =>

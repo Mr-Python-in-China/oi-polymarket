@@ -1,15 +1,16 @@
 import { test, expect, vi } from "vitest";
 
 import { normalizeMarketCommand } from "../../app/market/commands";
-import type { Action, Choice } from "../../app/market/types";
+import type { Choice } from "../../app/market/types";
 import { bestPrice } from "../../app/trading/bestPrice";
 import {
   prepareRequest,
   loadPending,
   savePending,
+  type PendingCommand,
 } from "../../app/trading/pendingRequests";
 
-const order: Action = {
+const order: PendingCommand = {
   kind: "order",
   marketId: "e",
   choice: "c",
@@ -21,7 +22,7 @@ test.each([
   order,
   { kind: "set", marketId: "e", quantity: 1 },
   { kind: "cancelAll", marketId: "e" },
-] satisfies Action[])(
+] satisfies PendingCommand[])(
   "reuses the pending key for a legacy $kind command",
   (action) => {
     const { marketId, ...fields } = action;

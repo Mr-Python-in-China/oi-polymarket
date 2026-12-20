@@ -1,5 +1,10 @@
 import { normalizeMarketCommand } from "~/market/commands";
-import type { Action } from "~/market/types";
+import type { CreateMarketInput, MarketOrderInput } from "~/market/types";
+export type PendingCommand =
+  | ({ kind: "order" } & MarketOrderInput)
+  | ({ kind: "create" } & CreateMarketInput)
+  | { kind: "set"; marketId: string; quantity: number }
+  | { kind: "cancelAll"; marketId: string };
 
 export type Pending = { cmd: string; key: string };
 
@@ -42,7 +47,7 @@ export function savePending(name: string, rows: Pending[]) {
     return false;
   }
 }
-export function prepareRequest(action: Action, rows: Pending[]) {
+export function prepareRequest(action: PendingCommand, rows: Pending[]) {
   const cmd = JSON.stringify(action);
   const identity = commandIdentity(action);
   const old = rows.find((row) => {
@@ -54,13 +59,12 @@ export function prepareRequest(action: Action, rows: Pending[]) {
     }
   });
   const entry = old ?? { cmd, key: crypto.randomUUID() };
-  const tracked = ["order", "set", "cancelAll", "create"].includes(action.kind);
-  return { key: entry.key, rows: tracked && !old ? [...rows, entry] : rows };
+  return { key: entry.key, rows: old ? rows : [...rows, entry] };
 }
 
 export function pendingLabel(cmd: string) {
   try {
-    const a = JSON.parse(cmd) as Action;
+    const a = JSON.parse(cmd) as PendingCommand;
     switch (a.kind) {
       case "order":
         return (
