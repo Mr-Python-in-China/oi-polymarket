@@ -35,11 +35,21 @@ pnpm run dev
 - 保留原有首个注册用户获得管理员角色的规则。首次对外提供服务前，先在受控环境中完成管理员注册。GitHub 协作者身份不授予站内权限。
 - 直接从源码部署时，执行 `pnpm install --frozen-lockfile`，然后执行 `pnpm run migrate:deploy` 和 `pnpm run build`，最后用 `NODE_ENV=production pnpm run start` 启动。应用使用同一数据库内的用户、会话、订单、成交与持仓。独立的 Sites 私有模拟盘采用隔离存储，不连接此数据库。
 
-推送到 `main` 并通过 CI 后，GitHub Actions 会构建、验证镜像，并以完整提交哈希为标签推送至 `ghcr.io/mr-python-in-china/oi-polymarket`。
+### 构建镜像
 
-重跑同一提交会复用已发布且提交标签匹配的镜像，再做启动检查，不覆盖 SHA 标签。`:main` 不会回退到旧提交；若主分支被强制推送并改写了已发布版本的历史，请确认新历史上要部署的镜像后手动更新 `:main`。
+```sh
+docker build --tag oi-polymarket:local .
+```
 
-### 在容器中迁移数据库
+构建阶段通过 APT 安装 PostgreSQL 18，在临时空库上应用仓库中的迁移并生成 TypedSQL。无需启动外部数据库或传入 `DATABASE_URL`。迁移或 SQL 源文件变更时，Docker 会重新执行相关构建步骤；最终镜像不包含 PostgreSQL 或临时库数据。
+
+### CI 验证与发布
+
+PR 检查和发布作业各自启动独立的 PostgreSQL 服务。两个作业都先用待测镜像迁移各自的测试库，再启动应用做冒烟测试；这与构建阶段的临时库无关。
+
+推送到 `main` 并通过 CI 后，GitHub Actions 会将验证过的镜像以完整提交哈希为标签推送至 `ghcr.io/mr-python-in-china/oi-polymarket`。重跑同一提交时，发布作业复用已发布且提交标签匹配的镜像，仍用新测试库执行迁移和冒烟测试，不覆盖 SHA 标签。`:main` 不会回退到旧提交；若主分支被强制推送并改写了已发布版本的历史，请确认新历史上要部署的镜像后手动更新 `:main`。
+
+### 部署镜像与迁移生产数据库
 
 部署前先备份数据库，并在数据库副本上演练迁移。对于与旧版应用不兼容的迁移，先停止旧应用及相关后台任务。使用与待部署应用相同的完整提交哈希镜像执行一次性迁移：
 
@@ -52,13 +62,7 @@ docker run --rm --env-file /受保护路径/production.env "$IMAGE" \
 
 环境文件中的 `DATABASE_URL` 必须指向容器可访问的生产数据库，迁移账号须具有所需权限；容器内的 `localhost` 不指向宿主机。使用与应用相同的 Docker 网络或可访问的数据库地址，并妥善保护环境文件。迁移成功后再启动同一镜像；失败时停止部署并排查，不要假设旧镜像仍兼容已迁移的数据库。不要对生产数据库运行 `migrate dev` 或 `migrate reset`。
 
-**构建数据库有变更时，必须加 `--no-cache` 重建镜像。** 更换 `DATABASE_URL`、重建数据库或修改数据库结构后，都不要复用构建缓存。BuildKit 不会把密钥值或外部数据库状态计入缓存键；缓存命中会跳过构建阶段的迁移和 TypedSQL 生成。先将 `DATABASE_URL` 导出为可丢弃的专用构建数据库连接地址（不要使用生产库），再执行：
-
-```sh
-docker build --no-cache --network host --secret id=database_url,env=DATABASE_URL --tag oi-polymarket:local .
-```
-
-部署时需提供生产环境变量，容器默认监听 3000 端口。生产数据库迁移需在部署前单独执行，不会在容器启动时自动运行。
+启动应用容器时需提供生产环境变量，容器默认监听 3000 端口。应用不会在启动时自动执行迁移。
 
 ## 虚拟金牌与撮合规则
 

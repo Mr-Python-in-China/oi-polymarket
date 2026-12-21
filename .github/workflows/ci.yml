@@ -67,7 +67,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build --network host --secret id=database_url,env=DATABASE_URL --tag image-check:ci .
+        run: docker build --tag image-check:ci .
+      - name: Migrate smoke database
+        run: >-
+          docker run --rm --network host --env DATABASE_URL image-check:ci
+          pnpm run migrate:deploy
       - name: Smoke test image
         env:
           SESSION_SECRET: ci-smoke-test-session-secret-not-for-production
@@ -148,7 +152,7 @@ jobs:
           IMAGE: ${{ steps.image.outputs.name }}
           SHA: ${{ github.sha }}
         run: >-
-          docker build --network host --secret id=database_url,env=DATABASE_URL
+          docker build
           --label "org.opencontainers.image.revision=$SHA" --tag "$IMAGE:$SHA" .
       - name: Migrate smoke database
         env:
