@@ -150,6 +150,13 @@ jobs:
         run: >-
           docker build --network host --secret id=database_url,env=DATABASE_URL
           --label "org.opencontainers.image.revision=$SHA" --tag "$IMAGE:$SHA" .
+      - name: Migrate smoke database
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          SHA: ${{ github.sha }}
+        run: >-
+          docker run --rm --network host --env DATABASE_URL "$IMAGE:$SHA"
+          pnpm run migrate:deploy
       - name: Smoke test image
         env:
           IMAGE: ${{ steps.image.outputs.name }}
