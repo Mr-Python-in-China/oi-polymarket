@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+node_modules
+.pnpm-store
+.deploy
+.react-router
+build
+coverage
+prisma/generated
