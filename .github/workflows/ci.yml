@@ -140,7 +140,7 @@ jobs:
               exit 1
             fi
             echo "found=true" >> "$GITHUB_OUTPUT"
-          elif [[ "$output" == *"manifest unknown"* ]]; then
+          elif [[ "$output" == *"manifest unknown"* || "$output" == *"not found"* ]]; then
             echo "found=false" >> "$GITHUB_OUTPUT"
           else
             printf '%s\n' "$output" >&2
