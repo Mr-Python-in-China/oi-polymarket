@@ -226,7 +226,7 @@ jobs:
             else
               exit 1
             fi
-          elif [[ "$pull_output" != *"manifest unknown"* ]]; then
+          elif [[ "$pull_output" != *"manifest unknown"* && "$pull_output" != *"$IMAGE:main: not found" ]]; then
             printf '%s\n' "$pull_output" >&2
             exit 1
           fi
