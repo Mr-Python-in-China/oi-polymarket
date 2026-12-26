@@ -18,81 +18,92 @@ type HistoryForm = Pick<Filters, "actor" | "target"> & {
   range: [Dayjs | null, Dayjs | null] | null;
 };
 
-export default function UserGrantHistory({ data }: { data: Records }) {
+function HistoryFilters({
+  data,
+  loading,
+}: {
+  data: Records;
+  loading: boolean;
+}) {
   const [form] = Form.useForm<HistoryForm>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const navigation = useNavigation();
-  const revalidator = useRevalidator();
-  const loading = navigation.state !== "idle" || revalidator.state !== "idle";
+  const [, setSearchParams] = useSearchParams();
 
   return (
-    <>
-      <Form<HistoryForm>
-        form={form}
-        key={JSON.stringify(data.filters)}
-        layout="vertical"
-        className="historyFilters"
-        initialValues={{
-          actor: data.filters.actor,
-          target: data.filters.target,
-          range:
-            data.filters.start || data.filters.end
-              ? [
-                  data.filters.start ? dayjs(data.filters.start) : null,
-                  data.filters.end ? dayjs(data.filters.end) : null,
-                ]
-              : null,
-        }}
-        disabled={loading}
-        aria-label="筛选授权记录"
-        onFinish={(filters) => {
-          const params = new URLSearchParams(searchParams);
+    <Form<HistoryForm>
+      form={form}
+      layout="vertical"
+      className="historyFilters"
+      initialValues={{
+        actor: data.filters.actor,
+        target: data.filters.target,
+        range:
+          data.filters.start || data.filters.end
+            ? [
+                data.filters.start ? dayjs(data.filters.start) : null,
+                data.filters.end ? dayjs(data.filters.end) : null,
+              ]
+            : null,
+      }}
+      disabled={loading}
+      aria-label="筛选授权记录"
+      onFinish={(filters) => {
+        setSearchParams((params) => {
           params.set("view", "history");
-          params.delete("page");
-          params.delete("actor");
-          params.delete("target");
-          params.delete("start");
-          params.delete("end");
+          for (const key of ["page", "actor", "target", "start", "end"])
+            params.delete(key);
           if (filters.actor?.trim()) params.set("actor", filters.actor.trim());
           if (filters.target?.trim())
             params.set("target", filters.target.trim());
           const [start, end] = filters.range ?? [];
           if (start) params.set("start", start.format("YYYY-MM-DD"));
           if (end) params.set("end", end.format("YYYY-MM-DD"));
-          setSearchParams(params);
-        }}
-      >
-        <Form.Item label="操作人" name="actor">
-          <Input placeholder="用户名或ID" maxLength={128} allowClear />
-        </Form.Item>
-        <Form.Item label="目标用户" name="target">
-          <Input placeholder="用户名或ID" maxLength={128} allowClear />
-        </Form.Item>
-        <Form.Item label="操作日期" name="range">
-          <DatePicker.RangePicker allowEmpty={[true, true]} />
-        </Form.Item>
-        <div className="historyFilterActions">
-          <Button type="primary" htmlType="submit">
-            查询
-          </Button>
-          <Button
-            onClick={() => {
-              form.setFieldsValue({
-                actor: "",
-                target: "",
-                range: null,
-              });
-              const params = new URLSearchParams(searchParams);
+          return params;
+        });
+      }}
+    >
+      <Form.Item label="操作人" name="actor">
+        <Input placeholder="用户名或ID" maxLength={128} allowClear />
+      </Form.Item>
+      <Form.Item label="目标用户" name="target">
+        <Input placeholder="用户名或ID" maxLength={128} allowClear />
+      </Form.Item>
+      <Form.Item label="操作日期" name="range">
+        <DatePicker.RangePicker allowEmpty={[true, true]} />
+      </Form.Item>
+      <div className="historyFilterActions">
+        <Button type="primary" htmlType="submit">
+          查询
+        </Button>
+        <Button
+          onClick={() => {
+            setSearchParams((params) => {
               params.set("view", "history");
               for (const key of ["actor", "target", "start", "end", "page"])
                 params.delete(key);
-              setSearchParams(params);
-            }}
-          >
-            重置
-          </Button>
-        </div>
-      </Form>
+              return params;
+            });
+          }}
+        >
+          重置
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+export default function UserGrantHistory({ data }: { data: Records }) {
+  const [, setSearchParams] = useSearchParams();
+  const navigation = useNavigation();
+  const revalidator = useRevalidator();
+  const loading = navigation.state !== "idle" || revalidator.state !== "idle";
+
+  return (
+    <>
+      <HistoryFilters
+        key={JSON.stringify(data.filters)}
+        data={data}
+        loading={loading}
+      />
       <div aria-busy={loading}>
         <Table<Records["rows"][number]>
           aria-label="授权记录"
@@ -106,11 +117,12 @@ export default function UserGrantHistory({ data }: { data: Records }) {
             disabled: loading,
             showTotal: (total) => `共 ${total} 条记录`,
             onChange: (page) => {
-              const params = new URLSearchParams(searchParams);
-              params.set("view", "history");
-              params.delete("page");
-              if (page > 1) params.set("page", String(page));
-              setSearchParams(params);
+              setSearchParams((params) => {
+                params.set("view", "history");
+                params.delete("page");
+                if (page > 1) params.set("page", String(page));
+                return params;
+              });
             },
           }}
           loading={loading}
