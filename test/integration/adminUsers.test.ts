@@ -269,6 +269,39 @@ test("two concurrent grants and a retry produce just one record for the winner",
   });
 });
 
+test("concurrent mutual revocations leave one administrator", async () => {
+  const first = await account("ADMIN");
+  const second = await account("ADMIN");
+  const revoke = (actor: Account, target: Account) =>
+    uid.run(actor.id, () =>
+      setAdminRole({
+        id: String(target.id),
+        username: target.username,
+        role: "USER",
+      }),
+    );
+  const results = await Promise.allSettled([
+    revoke(first, second),
+    revoke(second, first),
+  ]);
+  expect(results.filter((result) => result.status === "fulfilled")).toEqual([
+    { status: "fulfilled", value: { changed: true } },
+  ]);
+  expect(
+    results.filter((result) => result.status === "rejected"),
+  ).toMatchObject([{ status: "rejected", reason: { status: 403 } }]);
+  expect(
+    await db.user.count({
+      where: { id: { in: [first.id, second.id] }, role: "ADMIN" },
+    }),
+  ).toBe(1);
+  expect(
+    await db.adminGrant.count({
+      where: { actorId: { in: [first.id, second.id] } },
+    }),
+  ).toBe(1);
+});
+
 test("history filters by user identity and inclusive Beijing date range", async () => {
   const admin = await account("ADMIN", `Actor_${randomUUID()}`);
   const target = await account("USER", `Target_${randomUUID()}`);

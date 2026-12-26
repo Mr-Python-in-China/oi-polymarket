@@ -161,6 +161,25 @@ export async function setAdminRole(input: unknown): Promise<RoleResult> {
     return { error: "不能撤销自己的管理员权限。" };
 
   return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(21087)`;
+    const actor = await tx.user.findUnique({
+      where: { id: actorId },
+      select: { role: true },
+    });
+    if (actor?.role !== "ADMIN")
+      throw new Response("Unauthorized", { status: 403 });
+    if (role === "USER") {
+      const target = await tx.user.findUnique({
+        where: { id },
+        select: { username: true, role: true },
+      });
+      if (
+        target?.username === username &&
+        target.role === "ADMIN" &&
+        (await tx.user.count({ where: { role: "ADMIN" } })) <= 1
+      )
+        return { error: "必须保留至少一名管理员。" };
+    }
     const { count } = await tx.user.updateMany({
       where: { id, username, role: role === "ADMIN" ? "USER" : "ADMIN" },
       data: { role },
