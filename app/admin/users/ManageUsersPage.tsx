@@ -42,7 +42,7 @@ function UserFilters({
   onRefresh: () => void;
 }) {
   const [form] = Form.useForm<Filters>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
   return (
     <Form<Filters>
       form={form}
@@ -52,11 +52,12 @@ function UserFilters({
       className="userFilters"
       aria-label="筛选用户"
       onFinish={({ name, id, role }) =>
-        setSearchParams({
-          ...searchParams,
-          name: name.trim(),
-          id: id.trim(),
-          role,
+        setSearchParams((params) => {
+          for (const key of ["name", "id", "role", "page"]) params.delete(key);
+          if (name.trim()) params.set("name", name.trim());
+          if (id.trim()) params.set("id", id.trim());
+          if (role !== "ALL") params.set("role", role);
+          return params;
         })
       }
     >
@@ -100,12 +101,11 @@ function UserFilters({
         </Button>
         <Button
           onClick={() => {
-            form.resetFields();
-            setSearchParams({
-              ...searchParams,
-              name: undefined,
-              id: undefined,
-              role: undefined,
+            form.setFieldsValue({ name: "", id: "", role: "ALL" });
+            setSearchParams((params) => {
+              for (const key of ["name", "id", "role", "page"])
+                params.delete(key);
+              return params;
             });
           }}
           icon={<FontAwesomeIcon icon={faTrash} />}
@@ -130,7 +130,7 @@ export default function ManageUsersPage({ data }: { data: Directory }) {
   const active = useRef(false);
   const revalidator = useRevalidator();
   const navigation = useNavigation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
   const loading = revalidator.state !== "idle" || navigation.state !== "idle";
   const busy = saving || loading;
 
@@ -202,11 +202,13 @@ export default function ManageUsersPage({ data }: { data: Directory }) {
             ...userTablePaginationOptions,
             disabled: busy,
             showTotal: (total) => `共 ${total} 位用户`,
-            onChange: (page) =>
-              setSearchParams({
-                ...searchParams,
-                page: page.toString(),
-              }),
+            onChange: (page) => {
+              setSearchParams((params) => {
+                params.delete("page");
+                if (page > 1) params.set("page", page.toString());
+                return params;
+              });
+            },
           }}
           loading={loading}
           locale={{ emptyText: empty }}
