@@ -1,0 +1,21 @@
+.userAdmin {
+  width: min(100% - 2rem, 1120px);
+  margin-inline: auto;
+  padding-block: 28px 36px;
+}
+
+.userHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.userHeading h1 {
+  font-size: 26px;
+  margin: 0;
+}
+
+.userAdmin > .ant-alert {
+  margin-bottom: 16px;
+}

@@ -19,8 +19,6 @@ import {
   timeText,
 } from "~/market/types";
 
-import ManagementHeader from "./ManagementHeader";
-
 type Mutation = () => Promise<MutationResult>;
 type Confirmation = { apply: Mutation; title: string; detail: string };
 
@@ -51,23 +49,6 @@ export default function ManageMarketsPage({
   const [status, setStatus] = useState("all");
   const [visibility, setVisibility] = useState("all");
   const [confirm, setConfirm] = useState<Confirmation | null>(null);
-  async function refresh() {
-    if (active.current) return;
-    active.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await getManagedMarkets();
-      if (!result.book) throw new Error(result.error ?? "刷新失败");
-      setBook(result.book);
-      setStale(false);
-    } catch {
-      setError("无法刷新，请稍后重试。");
-    } finally {
-      active.current = false;
-      setBusy(false);
-    }
-  }
   async function send(apply: Mutation) {
     if (active.current || stale) return false;
     active.current = true;
@@ -130,7 +111,6 @@ export default function ManageMarketsPage({
   });
   return (
     <main className="oi management">
-      <ManagementHeader refresh={refresh} busy={busy} />
       <div className="managementHeading">
         <div>
           <p className="managementMeta">管理员</p>

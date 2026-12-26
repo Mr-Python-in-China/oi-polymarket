@@ -1,7 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
 
-import { Brand } from "~/market/art";
 import { createMarket } from "~/market/server/management";
 import type { CreateMarketInput } from "~/market/types";
 
@@ -34,7 +33,6 @@ export default function CreateMarketPage() {
   }
   return (
     <main className="oi adminPage">
-      <Brand />
       <section className="panel box">
         <h1>创建市场</h1>
         <CreateForm busy={busy} create={submit} />

@@ -12,6 +12,7 @@ import { sessionMiddleware } from "./auth/server/sessions";
 import { UserContextProvider } from "./auth/ui/userContext";
 import { contextStorageMiddleware } from "./context";
 import { PageChrome } from "./market/Surface";
+import { DesignProvider, SiteLayout } from "./shared/ui/DesignProvider";
 
 import controls from "./market/controls.css?url";
 import stylesheet from "./market/theme.css?url";
@@ -37,8 +38,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         <Links />
       </head>
       <body>
-        {children}
-        <PageChrome />
+        <DesignProvider>
+          <SiteLayout>{children}</SiteLayout>
+          <PageChrome />
+        </DesignProvider>
         <ScrollRestoration />
       </body>
     </html>

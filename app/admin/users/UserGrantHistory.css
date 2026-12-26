@@ -1,0 +1,37 @@
+.historyFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(260px, 2fr) auto;
+  gap: 12px 16px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+
+.historyFilters .ant-form-item {
+  margin-bottom: 0;
+}
+
+.historyFilters .ant-picker-range {
+  width: 100%;
+}
+
+.historyFilterActions {
+  display: flex;
+  gap: 8px;
+  padding-top: 30px;
+}
+
+@media (max-width: 900px) {
+  .historyFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .historyFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .historyFilterActions {
+    padding-top: 0;
+  }
+}

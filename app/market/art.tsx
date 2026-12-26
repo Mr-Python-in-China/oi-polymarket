@@ -58,13 +58,13 @@ export function Icon({
 }
 export function Brand() {
   return (
-    <a href="/" className="brand" aria-label="OI Market 首页">
+    <a href="/" className="brand" aria-label="Spinach OI 首页">
       <svg viewBox="0 0 38 38" width="35" height="35" aria-hidden="true">
         <rect width="38" height="38" rx="10" fill="#175cf6" />
         <path d="M6 24 15 9l6 10L30 5v9l-9 15-6-10-5 9H6Z" fill="white" />
         <path d="m24 28 7-11v11Z" fill="#92d4ff" />
       </svg>
-      OI Market
+      Spinach OI
     </a>
   );
 }

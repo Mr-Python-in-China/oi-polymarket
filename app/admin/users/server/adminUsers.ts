@@ -2,45 +2,48 @@
 
 import { z } from "zod";
 
-import { getUser } from "~/auth/server/getUser";
 import prisma from "~/db";
+import parseParams from "~/shared/utils/parseParams";
+
+import { requireAdmin } from "../../server/shared";
 
 const pageSize = 20;
-const pageNumber = z.number().int().positive().default(1);
-const userId = z
+const pageNumberZ = z.number().int().positive().default(1);
+const userIdZ = z
   .string()
   .regex(/^[1-9]\d{0,18}$/)
   .transform(BigInt)
   .pipe(z.bigint().max(9223372036854775807n));
-const filters = z.strictObject({
-  page: pageNumber,
+const filtersZ = z.strictObject({
+  page: pageNumberZ,
   name: z.string().trim().max(128).default(""),
-  id: z.union([z.literal(""), userId]).default(""),
+  id: z.union([z.literal(""), userIdZ]).default(""),
   role: z.enum(["ALL", "USER", "ADMIN"]).default("ALL"),
 });
-const grantRequest = z.strictObject({
-  id: userId,
+const historyFiltersZ = z
+  .strictObject({
+    page: pageNumberZ,
+    actor: z.string().trim().max(128).default(""),
+    target: z.string().trim().max(128).default(""),
+    start: z.union([z.literal(""), z.iso.date()]).default(""),
+    end: z.union([z.literal(""), z.iso.date()]).default(""),
+  })
+  .refine(({ start, end }) => !start || !end || start <= end);
+const roleRequestZ = z.strictObject({
+  id: userIdZ,
   username: z.string().min(1).max(128),
+  role: z.enum(["USER", "ADMIN"]),
 });
-
-async function requireAdmin() {
-  const user = await getUser();
-  if (!user || user.role !== "ADMIN")
-    throw new Response("Unauthorized", { status: user ? 403 : 401 });
-  return user.id;
-}
 
 function pagination(requested: number, total: number) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requested, pages);
-  return { page, pages, total };
+  return { page, pages, pageSize, total };
 }
 
 export async function listUsers(input: unknown = {}) {
   const actorId = await requireAdmin();
-  const parsed = filters.safeParse(input);
-  if (!parsed.success) throw new Response("Invalid filters", { status: 400 });
-  const { name, id, role, page } = parsed.data;
+  const { name, id, role, page } = parseParams(filtersZ, input);
   const where = {
     id: id || undefined,
     role: role === "ALL" ? undefined : role,
@@ -64,7 +67,7 @@ export async function listUsers(input: unknown = {}) {
           role: true,
           createdAt: true,
         },
-        orderBy: { id: "desc" },
+        orderBy: { id: "asc" },
         skip: (paging.page - 1) * pageSize,
         take: pageSize,
       });
@@ -86,26 +89,57 @@ export async function listUsers(input: unknown = {}) {
 
 export async function listAdminGrants(input: unknown = {}) {
   await requireAdmin();
-  const parsed = z.strictObject({ page: pageNumber }).safeParse(input);
-  if (!parsed.success) throw new Response("Invalid page", { status: 400 });
+  const { page, actor, target, start, end } = parseParams(
+    historyFiltersZ,
+    input,
+  );
+  const person = (value: string) => {
+    if (!value) return undefined;
+    if (/^\d+$/.test(value)) {
+      const id = BigInt(value);
+      return { id: id <= 9223372036854775807n ? id : 0n };
+    }
+    return {
+      username: {
+        contains: value.replace(/[\\%_]/g, "\\$&"),
+        mode: "insensitive" as const,
+      },
+    };
+  };
+  const where = {
+    actor: person(actor),
+    target: person(target),
+    createdAt: {
+      gte: start ? new Date(`${start}T00:00:00+08:00`) : undefined,
+      lt: end
+        ? new Date(new Date(`${end}T00:00:00+08:00`).getTime() + 86400000)
+        : undefined,
+    },
+  };
   return prisma.$transaction(
     async (tx) => {
-      const paging = pagination(parsed.data.page, await tx.adminGrant.count());
+      const paging = pagination(page, await tx.adminGrant.count({ where }));
       const identity = { select: { id: true, username: true } };
       const grants = await tx.adminGrant.findMany({
+        where,
         select: {
+          id: true,
+          role: true,
           actor: identity,
           target: identity,
           createdAt: true,
         },
-        orderBy: [{ createdAt: "desc" }, { targetId: "desc" }],
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (paging.page - 1) * pageSize,
         take: pageSize,
       });
       return {
         view: "history" as const,
         ...paging,
-        rows: grants.map(({ actor, target, createdAt }) => ({
+        filters: { actor, target, start, end },
+        rows: grants.map(({ id, role, actor, target, createdAt }) => ({
+          id: String(id),
+          role,
           actor: { id: String(actor.id), username: actor.username },
           target: { id: String(target.id), username: target.username },
           createdAt: createdAt.getTime(),
@@ -116,21 +150,20 @@ export async function listAdminGrants(input: unknown = {}) {
   );
 }
 
-type GrantResult =
-  | { granted: boolean; error?: never }
-  | { error: string; granted?: never };
+type RoleResult =
+  | { changed: boolean; error?: never }
+  | { error: string; changed?: never };
 
-export async function grantAdmin(input: unknown): Promise<GrantResult> {
+export async function setAdminRole(input: unknown): Promise<RoleResult> {
   const actorId = await requireAdmin();
-  const parsed = grantRequest.safeParse(input);
-  if (!parsed.success) return { error: "请重新选择要授权的用户。" };
-  const { id, username } = parsed.data;
+  const { id, username, role } = parseParams(roleRequestZ, input);
+  if (role === "USER" && id === actorId)
+    return { error: "不能撤销自己的管理员权限。" };
 
   return prisma.$transaction(async (tx) => {
-    // PostgreSQL rechecks these conditions if another grant wins the row lock.
     const { count } = await tx.user.updateMany({
-      where: { id, username, role: "USER" },
-      data: { role: "ADMIN" },
+      where: { id, username, role: role === "ADMIN" ? "USER" : "ADMIN" },
+      data: { role },
     });
     if (!count) {
       const target = await tx.user.findUnique({
@@ -140,10 +173,12 @@ export async function grantAdmin(input: unknown): Promise<GrantResult> {
       if (!target) return { error: "该用户已不存在，请刷新列表。" };
       if (target.username !== username)
         return { error: "用户名已变更，请刷新列表并重新核对。" };
-      if (target.role === "ADMIN") return { granted: false };
+      if (target.role === role) return { changed: false };
       return { error: "用户信息已变更，请刷新列表。" };
     }
-    await tx.adminGrant.create({ data: { actorId, targetId: id } });
-    return { granted: true };
+    await tx.adminGrant.create({
+      data: { actorId, targetId: id, role },
+    });
+    return { changed: true };
   });
 }
