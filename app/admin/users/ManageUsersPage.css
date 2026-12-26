@@ -1,0 +1,33 @@
+.userFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: start;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.userFilters .ant-form-item {
+  margin-bottom: 0;
+}
+
+.userFilterActions {
+  display: flex;
+  gap: 8px;
+  padding-top: 30px;
+}
+
+@media (max-width: 740px) {
+  .userFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .userFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .userFilterActions {
+    padding-top: 0;
+  }
+}

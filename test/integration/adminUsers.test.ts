@@ -7,8 +7,8 @@ import { afterAll, afterEach, expect, test, vi } from "vitest";
 import {
   listAdminGrants,
   listUsers,
-  grantAdmin,
-} from "../../app/admin/server/adminUsers";
+  setAdminRole,
+} from "../../app/admin/users/server/adminUsers";
 import { loader as adminPage } from "../../app/routes/admin/layout";
 import { PrismaClient } from "../../prisma/generated/client";
 
@@ -56,7 +56,11 @@ async function account(
 type Account = Awaited<ReturnType<typeof account>>;
 function promote(actor: Account, target: Account) {
   return uid.run(actor.id, () =>
-    grantAdmin({ id: String(target.id), username: target.username }),
+    setAdminRole({
+      id: String(target.id),
+      username: target.username,
+      role: "ADMIN",
+    }),
   );
 }
 
@@ -84,7 +88,18 @@ test("only an admin can open the page, search, read history or grant access", as
     await expect(listUsers()).rejects.toMatchObject({ status });
     await expect(listAdminGrants()).rejects.toMatchObject({ status });
     await expect(
-      grantAdmin({ id: String(user.id), username: user.username }),
+      setAdminRole({
+        id: String(user.id),
+        username: user.username,
+        role: "ADMIN",
+      }),
+    ).rejects.toMatchObject({ status });
+    await expect(
+      setAdminRole({
+        id: String(user.id),
+        username: user.username,
+        role: "USER",
+      }),
     ).rejects.toMatchObject({ status });
   }
   await denied(401);
@@ -98,7 +113,9 @@ test("search is case-insensitive, literal, paginated and excludes private accoun
   const prefix = randomUUID().slice(0, 8);
   const admin = await account("ADMIN", prefix + "AFox");
   const target = await account("USER", prefix + "_Fox");
-  for (let i = 0; i < 20; i++) await account("USER", prefix + i);
+  const additional: Account[] = [];
+  for (let i = 0; i < 20; i++)
+    additional.push(await account("USER", prefix + i));
   await uid.run(admin.id, async () => {
     const exact = await listUsers({ name: prefix + "_fox", role: "USER" });
     expect(exact.rows).toEqual([
@@ -112,12 +129,18 @@ test("search is case-insensitive, literal, paginated and excludes private accoun
       },
     ]);
     expect((await listUsers({ name: prefix + "%" })).total).toBe(0);
-    expect((await listUsers({ name: prefix, role: "USER" })).rows).toHaveLength(
-      20,
+    const firstPage = await listUsers({ name: prefix, role: "USER" });
+    expect(firstPage.rows.map((row) => row.id)).toEqual(
+      [target, ...additional.slice(0, 19)].map((user) => String(user.id)),
     );
     expect(
       await listUsers({ name: prefix, role: "USER", page: 9 }),
-    ).toMatchObject({ page: 2, pages: 2, total: 21, rows: exact.rows });
+    ).toMatchObject({
+      page: 2,
+      pages: 2,
+      total: 21,
+      rows: [{ id: String(additional[19]!.id) }],
+    });
     expect((await listUsers({ id: String(admin.id) })).rows).toMatchObject([
       { self: true, role: "ADMIN" },
     ]);
@@ -133,18 +156,19 @@ test("search is case-insensitive, literal, paginated and excludes private accoun
   });
 });
 
-test("admins cannot demote themselves or one another, even with a forged role", async () => {
+test("invalid role requests cannot change administrators", async () => {
   const admin = await account("ADMIN");
   const other = await account("ADMIN");
   for (const target of [admin, other]) {
     const request = {
       id: String(target.id),
       username: target.username,
-      role: "USER",
+      role: "INVALID",
     };
-    const result = await uid.run(admin.id, () => grantAdmin(request));
-    expect(result.error).toBeTruthy();
-    expect(await promote(admin, target)).toEqual({ granted: false });
+    await expect(
+      uid.run(admin.id, () => setAdminRole(request)),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await promote(admin, target)).toEqual({ changed: false });
     expect(
       await db.user.findUniqueOrThrow({ where: { id: target.id } }),
     ).toEqual(target);
@@ -166,10 +190,9 @@ test("stale usernames, missing users and forged parameters cannot grant access",
     for (const input of [
       { ...data, id: "0" },
       { ...data, actorId: String(admin.id) },
-      { ...data, role: "ADMIN" },
-      { ...data, role: "USER" },
+      { ...data, role: "INVALID" },
     ]) {
-      expect((await grantAdmin(input)).error).toBeTruthy();
+      await expect(setAdminRole(input)).rejects.toMatchObject({ status: 400 });
     }
   });
   expect(await db.adminGrant.count({ where: { actorId: admin.id } })).toBe(0);
@@ -204,21 +227,25 @@ test("a new admin can grant access on the next request without changing finances
       include: { orders: true, positions: { orderBy: { choiceId: "asc" } } },
     });
   const before = await snapshot();
-  expect(await promote(admin, user)).toEqual({ granted: true });
+  expect(await promote(admin, user)).toEqual({ changed: true });
   expect(await snapshot()).toEqual({ ...before, role: "ADMIN" });
   await uid.run(user.id, adminPage);
-  expect(await promote(user, other)).toEqual({ granted: true });
+  expect(await promote(user, other)).toEqual({ changed: true });
   expect(
     await db.session.findUniqueOrThrow({ where: { id: session.id } }),
   ).toEqual(session);
   const history = await uid.run(user.id, listAdminGrants);
   expect(history.rows.slice(0, 2)).toEqual([
     {
+      id: expect.any(String),
+      role: "ADMIN",
       actor: { id: String(user.id), username: user.username },
       target: { id: String(other.id), username: other.username },
       createdAt: expect.any(Number),
     },
     {
+      id: expect.any(String),
+      role: "ADMIN",
       actor: { id: String(admin.id), username: admin.username },
       target: { id: String(user.id), username: user.username },
       createdAt: expect.any(Number),
@@ -231,26 +258,145 @@ test("two concurrent grants and a retry produce just one record for the winner",
     b = await account("ADMIN"),
     user = await account("USER");
   const results = await Promise.all([promote(a, user), promote(b, user)]);
-  expect(results.filter((r) => r.granted)).toHaveLength(1);
-  expect(results.filter((r) => r.granted === false)).toHaveLength(1);
-  expect(await promote(a, user)).toEqual({ granted: false });
+  expect(results.filter((r) => r.changed)).toHaveLength(1);
+  expect(results.filter((r) => r.changed === false)).toHaveLength(1);
+  expect(await promote(a, user)).toEqual({ changed: false });
   const grants = await db.adminGrant.findMany({ where: { targetId: user.id } });
-  expect(grants).toMatchObject([{ actorId: results[0].granted ? a.id : b.id }]);
+  expect(grants).toMatchObject([{ actorId: results[0].changed ? a.id : b.id }]);
   expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toEqual({
     ...user,
     role: "ADMIN",
   });
 });
 
-test("a failed audit insert rolls the promotion back", async () => {
-  const admin = await account("ADMIN"),
-    user = await account("USER");
-  // Seed a conflicting record so the database rejects the next insert.
-  await db.adminGrant.create({
-    data: { actorId: admin.id, targetId: user.id },
+test("concurrent mutual revocations leave one administrator", async () => {
+  const first = await account("ADMIN");
+  const second = await account("ADMIN");
+  const revoke = (actor: Account, target: Account) =>
+    uid.run(actor.id, () =>
+      setAdminRole({
+        id: String(target.id),
+        username: target.username,
+        role: "USER",
+      }),
+    );
+  const results = await Promise.allSettled([
+    revoke(first, second),
+    revoke(second, first),
+  ]);
+  expect(results.filter((result) => result.status === "fulfilled")).toEqual([
+    { status: "fulfilled", value: { changed: true } },
+  ]);
+  expect(
+    results.filter((result) => result.status === "rejected"),
+  ).toMatchObject([{ status: "rejected", reason: { status: 403 } }]);
+  expect(
+    await db.user.count({
+      where: { id: { in: [first.id, second.id] }, role: "ADMIN" },
+    }),
+  ).toBe(1);
+  expect(
+    await db.adminGrant.count({
+      where: { actorId: { in: [first.id, second.id] } },
+    }),
+  ).toBe(1);
+});
+
+test("history filters by user identity and inclusive Beijing date range", async () => {
+  const admin = await account("ADMIN", `Actor_${randomUUID()}`);
+  const target = await account("USER", `Target_${randomUUID()}`);
+  const other = await account("USER", `Other_${randomUUID()}`);
+  await db.adminGrant.createMany({
+    data: [
+      {
+        actorId: admin.id,
+        targetId: target.id,
+        role: "ADMIN",
+        createdAt: new Date("2026-01-01T15:59:59.999Z"),
+      },
+      {
+        actorId: admin.id,
+        targetId: target.id,
+        role: "USER",
+        createdAt: new Date("2026-01-01T16:00:00.000Z"),
+      },
+      {
+        actorId: admin.id,
+        targetId: other.id,
+        role: "ADMIN",
+        createdAt: new Date("2026-01-02T15:59:59.999Z"),
+      },
+      {
+        actorId: admin.id,
+        targetId: target.id,
+        role: "ADMIN",
+        createdAt: new Date("2026-01-02T16:00:00.000Z"),
+      },
+    ],
   });
-  await expect(promote(admin, user)).rejects.toMatchObject({ code: "P2002" });
-  expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toEqual(
-    user,
-  );
+  await uid.run(admin.id, async () => {
+    const exact = await listAdminGrants({
+      actor: String(admin.id),
+      target: String(target.id),
+      start: "2026-01-02",
+      end: "2026-01-02",
+    });
+    expect(exact.total).toBe(1);
+    expect(exact.rows[0]).toMatchObject({
+      role: "USER",
+      target: { id: String(target.id) },
+    });
+    expect(
+      (
+        await listAdminGrants({
+          actor: admin.username.toLowerCase(),
+          target: target.username,
+        })
+      ).total,
+    ).toBe(3);
+    expect(
+      (await listAdminGrants({ actor: "999999999999999999999999999999" }))
+        .total,
+    ).toBe(0);
+    await expect(
+      listAdminGrants({ start: "2026-01-03", end: "2026-01-02" }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+test("admins record each role change but not unsuccessful or repeated requests", async () => {
+  const admin = await account("ADMIN");
+  const user = await account("USER");
+  const request = {
+    id: String(user.id),
+    username: user.username,
+    role: "USER",
+  };
+  expect(await promote(admin, user)).toEqual({ changed: true });
+  await uid.run(admin.id, async () => {
+    expect(
+      (
+        await setAdminRole({
+          id: String(admin.id),
+          username: admin.username,
+          role: "USER",
+        })
+      ).error,
+    ).toBeTruthy();
+    expect(
+      (await setAdminRole({ ...request, username: user.username + "x" })).error,
+    ).toContain("用户名");
+    expect(await setAdminRole(request)).toEqual({ changed: true });
+    expect(await setAdminRole(request)).toEqual({ changed: false });
+  });
+  await expect(uid.run(user.id, listUsers)).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(await promote(admin, user)).toEqual({ changed: true });
+  const records = await db.adminGrant.findMany({
+    where: { targetId: user.id },
+    orderBy: { id: "asc" },
+  });
+  expect(records.map(({ role }) => role)).toEqual(["ADMIN", "USER", "ADMIN"]);
+  expect(records.every(({ actorId }) => actorId === admin.id)).toBe(true);
 });

@@ -1,0 +1,25 @@
+.userIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.userIdentity small {
+  display: block;
+  color: #536277;
+}
+
+.userAvatar {
+  position: relative;
+  flex: none;
+}
+
+.userAvatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
