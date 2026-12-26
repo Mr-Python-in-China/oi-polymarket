@@ -77,6 +77,11 @@ function HistoryFilters({
         <Button
           onClick={() => {
             setSearchParams((params) => {
+              form.setFieldsValue({
+                actor: "",
+                target: "",
+                range: null,
+              });
               params.set("view", "history");
               for (const key of ["actor", "target", "start", "end", "page"])
                 params.delete(key);
