@@ -31,22 +31,24 @@ model User {
   autoCancel      Boolean            @default(true)
   examPreferences ExamPreference[]
   grantsIssued    AdminGrant[]       @relation("GrantIssuer")
-  adminGrant      AdminGrant?        @relation("GrantRecipient")
+  adminGrants     AdminGrant[]       @relation("GrantRecipient")
 
   positions Position[]
   requests  MarketRequest[]
-  markets    Market[]
+  markets   Market[]
   orders    Order[]
 }
 
 model AdminGrant {
-  targetId  BigInt   @id
+  id        BigInt   @id @default(autoincrement())
+  targetId  BigInt
   actorId   BigInt
+  role      UserRole
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   target    User     @relation("GrantRecipient", fields: [targetId], references: [id], onDelete: Restrict)
   actor     User     @relation("GrantIssuer", fields: [actorId], references: [id], onDelete: Restrict)
 
-  @@index([createdAt, targetId])
+  @@index([createdAt, id])
 }
 
 model Market {
@@ -93,11 +95,11 @@ model Choice {
   trades       Trade[]
   id           BigInt     @id @default(autoincrement())
   title        String
-  marketId      BigInt
-  market        Market      @relation(fields: [marketId], references: [id])
+  marketId     BigInt
+  market       Market     @relation(fields: [marketId], references: [id])
   orders       Order[]
 
-  wins      Market[]    @relation("Winner")
+  wins      Market[]   @relation("Winner")
   positions Position[]
 
   @@unique([id, marketId])
@@ -120,8 +122,8 @@ model Order {
   id                BigInt      @id @default(autoincrement())
   userId            BigInt
   user              User        @relation(fields: [userId], references: [id])
-  marketId           BigInt
-  market             Market       @relation(fields: [marketId], references: [id])
+  marketId          BigInt
+  market            Market      @relation(fields: [marketId], references: [id])
   choiceId          BigInt
   choice            Choice      @relation(fields: [choiceId, marketId], references: [id, marketId])
   side              OrderSide
@@ -191,11 +193,11 @@ model MarketRequest {
 }
 
 model ExamPreference {
-  userId  BigInt
+  userId   BigInt
   marketId BigInt
-  enabled Boolean
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  market   Market   @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  enabled  Boolean
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  market   Market  @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([userId, marketId])
   @@index([marketId])
@@ -203,10 +205,10 @@ model ExamPreference {
 
 model SettlementProfit {
   marketId BigInt
-  userId  BigInt
-  amount  BigInt
-  market   Market  @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userId   BigInt
+  amount   BigInt
+  market   Market @relation(fields: [marketId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([marketId, userId])
 }

@@ -1,0 +1,153 @@
+"use client";
+
+import { Button, DatePicker, Empty, Form, Input, Table } from "antd";
+import dayjs, { type Dayjs } from "dayjs";
+import { useNavigation, useRevalidator, useSearchParams } from "react-router";
+
+import type { listAdminGrants } from "~/admin/users/server/adminUsers";
+import { timeText } from "~/market/types";
+
+import { userTableOptions, userTablePaginationOptions } from "./tableOptions";
+import { Identity } from "./UserIdentity";
+
+import "./UserGrantHistory.css";
+
+type Records = Awaited<ReturnType<typeof listAdminGrants>>;
+type Filters = Records["filters"];
+type HistoryForm = Pick<Filters, "actor" | "target"> & {
+  range: [Dayjs | null, Dayjs | null] | null;
+};
+
+export default function UserGrantHistory({ data }: { data: Records }) {
+  const [form] = Form.useForm<HistoryForm>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigation = useNavigation();
+  const revalidator = useRevalidator();
+  const loading = navigation.state !== "idle" || revalidator.state !== "idle";
+
+  return (
+    <>
+      <Form<HistoryForm>
+        form={form}
+        key={JSON.stringify(data.filters)}
+        layout="vertical"
+        className="historyFilters"
+        initialValues={{
+          actor: data.filters.actor,
+          target: data.filters.target,
+          range:
+            data.filters.start || data.filters.end
+              ? [
+                  data.filters.start ? dayjs(data.filters.start) : null,
+                  data.filters.end ? dayjs(data.filters.end) : null,
+                ]
+              : null,
+        }}
+        disabled={loading}
+        aria-label="筛选授权记录"
+        onFinish={(filters) => {
+          const params = new URLSearchParams(searchParams);
+          params.set("view", "history");
+          params.delete("page");
+          params.delete("actor");
+          params.delete("target");
+          params.delete("start");
+          params.delete("end");
+          if (filters.actor?.trim()) params.set("actor", filters.actor.trim());
+          if (filters.target?.trim())
+            params.set("target", filters.target.trim());
+          const [start, end] = filters.range ?? [];
+          if (start) params.set("start", start.format("YYYY-MM-DD"));
+          if (end) params.set("end", end.format("YYYY-MM-DD"));
+          setSearchParams(params);
+        }}
+      >
+        <Form.Item label="操作人" name="actor">
+          <Input placeholder="用户名或ID" maxLength={128} allowClear />
+        </Form.Item>
+        <Form.Item label="目标用户" name="target">
+          <Input placeholder="用户名或ID" maxLength={128} allowClear />
+        </Form.Item>
+        <Form.Item label="操作日期" name="range">
+          <DatePicker.RangePicker allowEmpty={[true, true]} />
+        </Form.Item>
+        <div className="historyFilterActions">
+          <Button type="primary" htmlType="submit">
+            查询
+          </Button>
+          <Button
+            onClick={() => {
+              form.setFieldsValue({
+                actor: "",
+                target: "",
+                range: null,
+              });
+              const params = new URLSearchParams(searchParams);
+              params.set("view", "history");
+              for (const key of ["actor", "target", "start", "end", "page"])
+                params.delete(key);
+              setSearchParams(params);
+            }}
+          >
+            重置
+          </Button>
+        </div>
+      </Form>
+      <div aria-busy={loading}>
+        <Table<Records["rows"][number]>
+          aria-label="授权记录"
+          {...userTableOptions}
+          dataSource={data.rows}
+          pagination={{
+            current: data.page,
+            total: data.total,
+            pageSize: data.pageSize,
+            ...userTablePaginationOptions,
+            disabled: loading,
+            showTotal: (total) => `共 ${total} 条记录`,
+            onChange: (page) => {
+              const params = new URLSearchParams(searchParams);
+              params.set("view", "history");
+              params.delete("page");
+              if (page > 1) params.set("page", String(page));
+              setSearchParams(params);
+            },
+          }}
+          loading={loading}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="暂无授权记录"
+              />
+            ),
+          }}
+          columns={[
+            {
+              title: "操作人",
+              key: "actor",
+              render: (_, row) => <Identity user={row.actor} />,
+            },
+            {
+              title: "目标用户",
+              key: "target",
+              render: (_, row) => <Identity user={row.target} />,
+            },
+            {
+              title: "操作",
+              key: "role",
+              render: (_, row) =>
+                row.role === "ADMIN" ? "授予管理员" : "撤销管理员",
+            },
+            {
+              title: "操作时间",
+              width: 170,
+              dataIndex: "createdAt",
+              render: (createdAt: number) => timeText(createdAt),
+            },
+          ]}
+        />
+      </div>
+    </>
+  );
+}
