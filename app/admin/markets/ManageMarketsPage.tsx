@@ -59,7 +59,7 @@ function MarketFilters({
       onFinish={(values) => setParams(values)}
     >
       <Form.Item label="关键词" name="q">
-        <Input allowClear placeholder="搜索标题或描述" />
+        <Input allowClear maxLength={128} placeholder="搜索标题或描述" />
       </Form.Item>
       <Form.Item label="市场类型" name="type">
         <Select options={options({ all: "全部类型", ...kinds })} />
