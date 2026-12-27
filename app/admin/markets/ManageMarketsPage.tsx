@@ -18,7 +18,8 @@ import {
 } from "react-router";
 
 import { setMarketHidden } from "~/admin/markets/server/mutations";
-import { timeText, type MutationResult } from "~/market/types";
+import { type MutationResult } from "~/market/types";
+import { DateTime } from "~/shared/ui/DateTime";
 
 import CreateMarketDrawer from "./CreateMarketDrawer";
 import EditMarketDrawer from "./EditMarketDrawer";
@@ -199,7 +200,7 @@ export default function ManageMarketsPage({ data }: { data: Directory }) {
           },
           {
             title: "截止时间",
-            render: (_, row) => timeText(row.deadline.getTime()),
+            render: (_, row) => <DateTime value={row.deadline} />,
           },
           {
             title: "结算进度",

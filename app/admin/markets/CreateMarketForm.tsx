@@ -7,8 +7,8 @@ import {
   Select,
   Space,
 } from "antd";
-import type { Dayjs } from "dayjs";
-import { useRef } from "react";
+import dayjs, { type Dayjs } from "dayjs";
+import { useRef, useSyncExternalStore } from "react";
 
 import { createMarket } from "~/admin/markets/server/mutations";
 import { categories, type CreateMarketInput } from "~/market/types";
@@ -22,8 +22,9 @@ const kinds = {
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
-const beijing = (date: Dayjs) =>
-  Date.parse(date.format("YYYY-MM-DDTHH:mm") + ":00+08:00");
+const subscribe = () => () => {};
+const getSnapshot = () => true;
+const getServerSnapshot = () => false;
 type Values = Omit<CreateMarketInput, "deadline" | "examAt"> & {
   deadline: Dayjs;
   examAt?: Dayjs;
@@ -37,13 +38,18 @@ export default function CreateMarketForm({
 }) {
   const [form] = Form.useForm<Values>();
   const structure = Form.useWatch("structure", form);
+  const deadline = Form.useWatch("deadline", form);
+  const examAt = Form.useWatch("examAt", form);
+  const local = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const timezone = (value?: Dayjs) =>
+    local ? `UTC${(value ?? dayjs()).format("Z")}` : "UTC+00:00";
   const retry = useRef<{ body: string; key: string } | null>(null);
   function submit(values: Values) {
     const input = {
       ...values,
       bounds: values.structure === "numeric" ? values.bounds : undefined,
-      deadline: beijing(values.deadline),
-      examAt: values.examAt ? beijing(values.examAt) : undefined,
+      deadline: values.deadline.valueOf(),
+      examAt: values.examAt?.valueOf(),
       choices:
         values.structure === "numeric" ? ["看高", "看低"] : values.choices,
     };
@@ -85,11 +91,11 @@ export default function CreateMarketForm({
         />
       </Form.Item>
       <Space wrap>
-        <Form.Item label="开考时间" name="examAt">
+        <Form.Item label={`开考时间 (${timezone(examAt)})`} name="examAt">
           <DatePicker showTime format="YYYY-MM-DD HH:mm" />
         </Form.Item>
         <Form.Item
-          label="截止时间"
+          label={`截止时间 (${timezone(deadline)})`}
           name="deadline"
           rules={[{ required: true }]}
         >
