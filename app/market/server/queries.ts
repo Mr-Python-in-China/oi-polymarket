@@ -13,13 +13,6 @@ export async function getMarketBook() {
   return readBook();
 }
 
-export async function getManagedMarkets() {
-  const user = await getUser();
-  if (!user) return { error: "请先登录" };
-  if (user.role !== "ADMIN") return { error: "仅管理员可以管理市场" };
-  return { book: await readBook(true) };
-}
-
 export async function getMarketStandings() {
   const user = await getUser();
   if (!user) return { error: "请先登录" };

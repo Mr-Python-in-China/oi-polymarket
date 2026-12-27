@@ -3,18 +3,22 @@ import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { test, afterAll, beforeEach, expect, vi } from "vitest";
 
-import { readBook } from "../../app/market/postgres";
-import listMarkets from "../../app/market/server/listMarkets";
 import {
   createMarket,
   editMarket,
   resolveMarketValue,
   setMarketHidden,
   settleMarket,
-} from "../../app/market/server/management";
+} from "../../app/admin/markets/server/mutations";
+import {
+  getManagedMarkets,
+  listMarkets as listAdminMarkets,
+  loadEvents,
+} from "../../app/admin/markets/server/queries";
+import { readBook } from "../../app/market/postgres";
+import listMarkets from "../../app/market/server/listMarkets";
 import {
   getMarketBook,
-  getManagedMarkets,
   getMarketHistory,
   getMarketReceipt,
   getMarketStandings,
@@ -69,7 +73,27 @@ const marketAction = ({
   if (kind === undefined) return getMarketBook().then((book) => ({ book }));
   const call = operations.get(kind);
   if (!call) throw new Error(`Unknown test operation: ${kind}`);
-  return call(input);
+  return call(input)
+    .then(async (result) => {
+      if (
+        result.committed &&
+        ["create", "edit", "setHidden", "settle", "resolveValue"].includes(kind)
+      ) {
+        return {
+          ...result,
+          book: await readBook(kind === "edit" || kind === "setHidden"),
+        };
+      }
+      return result;
+    })
+    .catch((error: unknown) => {
+      if (
+        error instanceof Response &&
+        (error.status === 401 || error.status === 403)
+      )
+        return { error: "Unauthorized" };
+      throw error;
+    });
 };
 
 const auth = vi.hoisted(() => ({
@@ -187,28 +211,24 @@ test("administrators edit and hide settled markets without changing accounting",
       ).error,
     ).toBeTruthy();
     auth.actor = manager;
-    expect(
-      (
-        await marketAction({
-          ...edit,
-          choices: [edit.choices[0], edit.choices[0]],
-        })
-      ).error,
-    ).toBeTruthy();
-    expect(
-      (
-        await marketAction({
-          ...edit,
-          choices: edit.choices.map((choice) => ({
-            ...choice,
-            id: "9223372036854775807",
-          })),
-        })
-      ).error,
-    ).toBeTruthy();
-    expect(
-      (await marketAction({ ...edit, deadline: Date.now() })).error,
-    ).toBeTruthy();
+    await expect(
+      marketAction({
+        ...edit,
+        choices: [edit.choices[0], edit.choices[0]],
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      marketAction({
+        ...edit,
+        choices: edit.choices.map((choice) => ({
+          ...choice,
+          id: "9223372036854775807",
+        })),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      marketAction({ ...edit, deadline: Date.now() }),
+    ).rejects.toMatchObject({ status: 400 });
     const editable = structure === "single";
     const renamed = await marketAction(edit);
     expect(Boolean(renamed.error)).toBe(!editable);
@@ -270,20 +290,18 @@ test("administrators edit and hide settled markets without changing accounting",
     });
     const balance = (await marketAction()).book!.viewer!.balance;
     const standings = await board();
-    const transaction = db.$transaction.bind(db);
-    const refreshFailure = vi
-      .spyOn(db, "$transaction")
-      .mockImplementationOnce(transaction)
-      .mockRejectedValueOnce(new Error("snapshot unavailable"));
+    const transaction = vi.spyOn(db, "$transaction");
     try {
+      const { kind: _kind, ...editInput } = validEdit;
       expect(
-        await marketAction({
-          ...validEdit,
+        await editMarket({
+          ...editInput,
           description: "Post settlement rules",
         }),
-      ).toMatchObject({ committed: true, message: "市场文字已保存" });
+      ).toMatchObject({ committed: true, message: "操作成功" });
+      expect(transaction).toHaveBeenCalledTimes(1);
     } finally {
-      refreshFailure.mockRestore();
+      transaction.mockRestore();
     }
     expect(
       (await db.market.findUniqueOrThrow({ where: { id: before.id } }))
@@ -554,10 +572,17 @@ test("bounded outcomes settle complementary legs with refunds, auth and idempote
     choices: ["看高", "看低"],
     deadline: Date.now() + 60000,
   };
-  expect(
-    (await marketAction({ ...spec, bounds: { min: 10, max: 10, unit: "分" } }))
-      .error,
-  ).toBeTruthy();
+  const { kind: _kind, ...createInput } = spec;
+  for (const invalid of [
+    { ...createInput, bounds: { min: 10, max: 10, unit: "分" } },
+    { ...createInput, bounds: undefined },
+    { ...createInput, structure: "single" },
+    { ...createInput, examAt: createInput.deadline + 1 },
+    { ...createInput, extra: true },
+    { ...createInput, bounds: { ...createInput.bounds, extra: true } },
+  ]) {
+    await expect(createMarket(invalid)).rejects.toMatchObject({ status: 400 });
+  }
   const { book, created: marketId } = await marketAction(spec);
   const m = book!.markets.find((v) => v.id === marketId)!;
   expect(m.numeric).toEqual({ min: 0, max: 600, result: null, unit: "分" });
@@ -618,18 +643,102 @@ test("an independent group creates separate binary books and allows multiple YES
     kind: "create",
     structure: "independent",
     key: randomUUID(),
-    title: "获奖选手",
+    title: `获奖选手 ${randomUUID()}`,
     choices: ["甲", "乙", "丙"],
     description: "公布名单",
     category: "NOI",
     deadline: Date.now() + 60000,
   };
-  const { created, book } = await marketAction(spec);
-  const id = book!.markets.find((v) => v.id === created)!.family!.id;
-  const second = await marketAction(spec);
-  const group = second.book!.markets.filter((v) => v.family?.id === id);
+  const { kind: _kind, ...createInput } = spec;
+  const creation = await createMarket(createInput);
+  expect(creation.committed).toBe(true);
+  if (!creation.committed) throw new Error(creation.error);
+  expect(creation).not.toHaveProperty("book");
+  const created = creation.created;
+  const book = await readBook(true);
+  const id = book.markets.find((v) => v.id === created)!.family!.id;
+  const second = await createMarket(createInput);
+  if (!second.committed) throw new Error(second.error);
+  expect(second).not.toHaveProperty("book");
+  const group = (await readBook(true)).markets.filter(
+    (v) => v.family?.id === id,
+  );
   expect(group).toHaveLength(3);
   expect(second.created).toBe(created);
+  const directory = await listAdminMarkets({
+    q: spec.title,
+    type: "independent",
+    status: "open",
+    visibility: "public",
+  });
+  expect(directory.total).toBe(1);
+  expect(directory.rows[0]).toMatchObject({
+    count: 3,
+    done: 0,
+    title: spec.title,
+  });
+  expect(await loadEvents(group[1].id)).toHaveLength(3);
+  for (const input of [{ page: "0" }, { type: "invalid" }, { extra: "x" }]) {
+    await expect(listAdminMarkets(input)).rejects.toMatchObject({
+      status: 400,
+    });
+  }
+  await expect(loadEvents("9223372036854775808")).rejects.toMatchObject({
+    status: 400,
+  });
+  const subjects = group.map((item, index) => ({
+    id: item.id,
+    title: `新判断${index}`,
+  }));
+  const edit = {
+    marketId: group[0].id,
+    title: spec.title,
+    description: spec.description,
+    subjects,
+    choices: group[0].choices.map((choice) => ({
+      id: choice.id,
+      title: choice.title,
+    })),
+  };
+  const failure = new Error("unexpected database failure");
+  const transactionFailure = vi
+    .spyOn(db, "$transaction")
+    .mockRejectedValueOnce(failure);
+  try {
+    await expect(editMarket(edit)).rejects.toBe(failure);
+  } finally {
+    transactionFailure.mockRestore();
+  }
+  const executionFailure = vi
+    .spyOn(db, "$executeRaw")
+    .mockRejectedValueOnce(failure);
+  try {
+    await expect(
+      settleMarket({ marketId: group[0].id, choice: group[0].choices[0].id }),
+    ).rejects.toBe(failure);
+  } finally {
+    executionFailure.mockRestore();
+  }
+  expect((await editMarket(edit)).committed).toBe(true);
+  expect(
+    (await loadEvents(group[0].id)).map((item) => item.subject).sort(),
+  ).toEqual(subjects.map((item) => item.title).sort());
+  for (const invalid of [
+    { ...edit, subject: "额外判断项" },
+    { ...edit, subjects: subjects.map((item) => ({ ...item, title: "重复" })) },
+    {
+      ...edit,
+      subjects: subjects.map((item) => ({ ...item, id: subjects[0].id })),
+    },
+  ]) {
+    await expect(editMarket(invalid)).rejects.toMatchObject({ status: 400 });
+  }
+  expect(
+    (await loadEvents(group[0].id)).map((item) => item.subject).sort(),
+  ).toEqual(subjects.map((item) => item.title).sort());
+  expect(
+    (await listAdminMarkets({ q: spec.title, status: "settled" })).total,
+  ).toBe(0);
   for (const m of group) {
     expect(m.choices.map((c) => c.title)).toEqual(["是", "否"]);
     await marketAction({
@@ -643,7 +752,7 @@ test("an independent group creates separate binary books and allows multiple YES
   for (const data of [
     { lockAt: new Date(0) },
     { examAt: new Date(0) },
-    { subject: group[1].family!.option },
+    { subject: subjects[1].title },
   ]) {
     await expect(
       db.market.update({ where: { id: firstId }, data }),
@@ -663,9 +772,12 @@ test("an independent group creates separate binary books and allows multiple YES
   ).toBeTruthy();
   for (const [i, m] of group.entries()) {
     const choice = m.choices[i === 2 ? 1 : 0].id;
-    const r = await marketAction({ kind: "settle", marketId: m.id, choice });
-    expect(r.book!.markets.find((x) => x.id === m.id)!.winner).toBe(choice);
-    expect(r.book!.viewer!.balance).toBe(20000000 - (2 - i) * 1000);
+    const r = await settleMarket({ marketId: m.id, choice });
+    expect(r.committed).toBe(true);
+    expect(r).not.toHaveProperty("book");
+    const updated = await readBook();
+    expect(updated.markets.find((x) => x.id === m.id)!.winner).toBe(choice);
+    expect(updated.viewer!.balance).toBe(20000000 - (2 - i) * 1000);
   }
   auth.actor = undefined;
 });
