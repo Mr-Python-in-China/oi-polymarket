@@ -249,9 +249,7 @@ export function DateField({ name }: { name: FieldName }) {
         className={"dateTrigger" + (!value ? " emptyDate" : "")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={
-          label + "（北京时间）" + (value ? " " + value.replace("T", " ") : "")
-        }
+        aria-label={label + "" + (value ? " " + value.replace("T", " ") : "")}
         onClick={() => display(true)}
       >
         <Icon name="calendar" />

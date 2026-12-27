@@ -106,7 +106,6 @@ export function OrderPanel({
   setPreference,
   busy,
   openSet,
-  openSettle,
   subjects,
 }: Common &
   PreferenceControls & {
@@ -116,7 +115,6 @@ export function OrderPanel({
     choose: (i: number) => void;
     hint: { price: number; side: Side } | null;
     openSet: () => void;
-    openSettle: () => void;
     subjects?: React.ReactNode;
   }) {
   const b = m.numeric;
@@ -201,10 +199,6 @@ export function OrderPanel({
             <p>
               胜出选项为「{m.choices.find((a) => a.id === m.winner)?.title}」
             </p>
-          ) : user?.admin ? (
-            <button className="primary" onClick={openSettle}>
-              {b ? "录入数值结果" : "结算为「" + c.title + "」"}
-            </button>
           ) : (
             <p>截止后不可下单，请等待管理员公布结果。</p>
           )}

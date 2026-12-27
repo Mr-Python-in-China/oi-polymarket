@@ -8,7 +8,6 @@ import {
 } from "react";
 import { Link } from "react-router";
 
-import { CreateForm, ResolveValue } from "~/admin/MarketForms";
 import {
   pendingLabel,
   loadPending,
@@ -24,11 +23,6 @@ import { Comparison } from "./Comparison";
 import { settled, implied, marketValue, quoteText } from "./contracts";
 import { choicesFor, MarketForm, Pick, Stepper } from "./Fields";
 import { Leaderboard } from "./Leaderboard";
-import {
-  createMarket,
-  resolveMarketValue,
-  settleMarket,
-} from "./server/management";
 import { getMarketBook, getMarketReceipt } from "./server/queries";
 import {
   cancelMarketOrder,
@@ -366,7 +360,7 @@ function readView(book: Book, search: string, marketId?: string) {
     category: p.get("category") ?? "热门",
     choice:
       Number.isInteger(requested) && market?.choices[requested] ? requested : 0,
-    modal: p.has("create") && book.viewer?.admin ? "create" : "",
+    modal: "",
   };
 }
 
@@ -970,12 +964,6 @@ export function MarketApp({
                     用户管理
                   </Link>
                 )}
-                {viewer?.admin && (
-                  <button className="primary" onClick={() => dialog("create")}>
-                    <Icon name="plus" size={18} />
-                    创建市场
-                  </button>
-                )}
               </div>
             </div>
             {query && (
@@ -1051,7 +1039,7 @@ export function MarketApp({
                     <div className="examLine">
                       <Icon name="clock" size={15} />
                       {m.examAt <= now ? "已开考" : "开考"} ·{" "}
-                      {timeText(m.examAt)}（北京时间）
+                      {timeText(m.examAt)}
                     </div>
                   )}
                   {m.family ? (
@@ -1153,9 +1141,7 @@ export function MarketApp({
                 <section className="panel box">
                   <h2>结算规则</h2>
                   <p className="desc">{m.description}</p>
-                  <p className="muted">
-                    截止于 {timeText(m.deadline)}（北京时间）
-                  </p>
+                  <p className="muted">截止于 {timeText(m.deadline)}</p>
                   <p>
                     {m.numeric ? (
                       <>
@@ -1184,7 +1170,6 @@ export function MarketApp({
                   m={m}
                   book={book}
                   openSet={() => dialog("set")}
-                  openSettle={() => dialog("settle")}
                   subjects={
                     m.family && (
                       <div className="subjectChooser">
@@ -1254,31 +1239,14 @@ export function MarketApp({
           title={
             (
               {
-                create: "创建市场",
                 account: "我的账户",
                 set: "管理全套份额",
-                settle: "确认结算",
                 rules: "玩法说明",
               } as Record<string, string>
             )[modal]
           }
           close={() => dialog("")}
         >
-          {modal === "create" && viewer?.admin && (
-            <CreateForm
-              busy={busy}
-              create={(input) =>
-                submitTracked(
-                  { kind: "create", ...input },
-                  (key) => createMarket({ ...input, key }),
-                  (result, book) => {
-                    if (result.committed)
-                      navigate("/market/" + result.created, book);
-                  },
-                )
-              }
-            />
-          )}
           {modal === "account" && viewer && (
             <div className="stack">
               <strong>
@@ -1400,37 +1368,6 @@ export function MarketApp({
               </button>
             </MarketForm>
           )}
-          {m &&
-            modal === "settle" &&
-            selected &&
-            (m.numeric ? (
-              <ResolveValue
-                m={m}
-                busy={busy}
-                resolve={(input) => submit(() => resolveMarketValue(input))}
-              />
-            ) : (
-              <div className="stack">
-                <p>
-                  {m.title} · 确认「{selected.title}
-                  」为胜出选项？未成交挂单将退还，所有持仓将兑付或归零。此操作不可撤销。
-                </p>
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    submit(() =>
-                      settleMarket({
-                        marketId: m.id,
-                        choice: selected.id,
-                      }),
-                    )
-                  }
-                >
-                  确认结算「{selected.title}」
-                </button>
-              </div>
-            ))}
           {error && (
             <p className="red" role="alert">
               {error}
