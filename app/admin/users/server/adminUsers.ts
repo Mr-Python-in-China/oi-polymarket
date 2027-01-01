@@ -25,10 +25,17 @@ const historyFiltersZ = z
     page: pageNumberZ,
     actor: z.string().trim().max(128).default(""),
     target: z.string().trim().max(128).default(""),
-    start: z.union([z.literal(""), z.iso.date()]).default(""),
-    end: z.union([z.literal(""), z.iso.date()]).default(""),
+    startAt: z
+      .union([z.literal(""), z.iso.datetime({ offset: true })])
+      .default(""),
+    endAt: z
+      .union([z.literal(""), z.iso.datetime({ offset: true })])
+      .default(""),
   })
-  .refine(({ start, end }) => !start || !end || start <= end);
+  .refine(
+    ({ startAt, endAt }) =>
+      !startAt || !endAt || Date.parse(startAt) <= Date.parse(endAt),
+  );
 const roleRequestZ = z.strictObject({
   id: userIdZ,
   username: z.string().min(1).max(128),
@@ -89,7 +96,7 @@ export async function listUsers(input: unknown = {}) {
 
 export async function listAdminGrants(input: unknown = {}) {
   await requireAdmin();
-  const { page, actor, target, start, end } = parseParams(
+  const { page, actor, target, startAt, endAt } = parseParams(
     historyFiltersZ,
     input,
   );
@@ -110,10 +117,8 @@ export async function listAdminGrants(input: unknown = {}) {
     actor: person(actor),
     target: person(target),
     createdAt: {
-      gte: start ? new Date(`${start}T00:00:00+08:00`) : undefined,
-      lt: end
-        ? new Date(new Date(`${end}T00:00:00+08:00`).getTime() + 86400000)
-        : undefined,
+      gte: startAt ? new Date(startAt) : undefined,
+      lte: endAt ? new Date(endAt) : undefined,
     },
   };
   return prisma.$transaction(
@@ -136,7 +141,7 @@ export async function listAdminGrants(input: unknown = {}) {
       return {
         view: "history" as const,
         ...paging,
-        filters: { actor, target, start, end },
+        filters: { actor, target, startAt, endAt },
         rows: grants.map(({ id, role, actor, target, createdAt }) => ({
           id: String(id),
           role,

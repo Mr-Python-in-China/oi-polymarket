@@ -7,11 +7,12 @@ import {
   Select,
   Space,
 } from "antd";
-import dayjs, { type Dayjs } from "dayjs";
-import { useRef, useSyncExternalStore } from "react";
+import type { Dayjs } from "dayjs";
+import { useRef } from "react";
 
 import { createMarket } from "~/admin/markets/server/mutations";
 import { categories, type CreateMarketInput } from "~/market/types";
+import { useTimezone } from "~/shared/ui/useTimezone";
 
 import type { Send } from "./CreateMarketDrawer";
 const kinds = {
@@ -22,9 +23,6 @@ const kinds = {
 const options = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
 
-const subscribe = () => () => {};
-const getSnapshot = () => true;
-const getServerSnapshot = () => false;
 type Values = Omit<CreateMarketInput, "deadline" | "examAt"> & {
   deadline: Dayjs;
   examAt?: Dayjs;
@@ -40,9 +38,7 @@ export default function CreateMarketForm({
   const structure = Form.useWatch("structure", form);
   const deadline = Form.useWatch("deadline", form);
   const examAt = Form.useWatch("examAt", form);
-  const local = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const timezone = (value?: Dayjs) =>
-    local ? `UTC${(value ?? dayjs()).format("Z")}` : "UTC+00:00";
+  const timezone = useTimezone();
   const retry = useRef<{ body: string; key: string } | null>(null);
   function submit(values: Values) {
     const input = {
