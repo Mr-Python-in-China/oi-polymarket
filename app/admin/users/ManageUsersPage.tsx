@@ -166,7 +166,6 @@ export default function ManageUsersPage({ data }: { data: Directory }) {
             ? `已将 ${target.username} 设为管理员`
             : `${target.username} 已是管理员`,
       );
-      await refresh();
     } catch {
       message.error("操作失败");
     } finally {
