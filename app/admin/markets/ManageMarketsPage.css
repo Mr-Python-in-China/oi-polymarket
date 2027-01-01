@@ -1,6 +1,8 @@
 .marketDirectory {
   min-width: 0;
-  padding: var(--ant-padding-lg);
+  width: min(100% - 2rem, 1120px);
+  margin-inline: auto;
+  padding-block: 28px 36px;
 }
 
 .marketSettlement {
@@ -53,9 +55,6 @@
   }
 }
 @media (max-width: 440px) {
-  .marketDirectory {
-    padding: var(--ant-padding-sm);
-  }
   .marketFilters.ant-form {
     grid-template-columns: minmax(0, 1fr);
   }
