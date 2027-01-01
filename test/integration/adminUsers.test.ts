@@ -302,7 +302,7 @@ test("concurrent mutual revocations leave one administrator", async () => {
   ).toBe(1);
 });
 
-test("history filters by user identity and inclusive Beijing date range", async () => {
+test("history filters by user identity and inclusive datetime range", async () => {
   const admin = await account("ADMIN", `Actor_${randomUUID()}`);
   const target = await account("USER", `Target_${randomUUID()}`);
   const other = await account("USER", `Other_${randomUUID()}`);
@@ -338,14 +338,37 @@ test("history filters by user identity and inclusive Beijing date range", async 
     const exact = await listAdminGrants({
       actor: String(admin.id),
       target: String(target.id),
-      start: "2026-01-02",
-      end: "2026-01-02",
+      startAt: "2026-01-01T16:00:00.000Z",
+      endAt: "2026-01-02T15:59:59.999Z",
     });
     expect(exact.total).toBe(1);
     expect(exact.rows[0]).toMatchObject({
       role: "USER",
       target: { id: String(target.id) },
     });
+    const utc = await listAdminGrants({
+      actor: String(admin.id),
+      target: String(target.id),
+      startAt: "2026-01-01T00:00:00.000Z",
+      endAt: "2026-01-01T16:00:00.000Z",
+    });
+    expect(utc.total).toBe(2);
+    const offsets = await listAdminGrants({
+      actor: String(admin.id),
+      target: String(target.id),
+      startAt: "2026-01-02T00:00:00.000+08:00",
+      endAt: "2026-01-01T08:00:00.000-08:00",
+    });
+    expect(offsets.total).toBe(1);
+    expect(offsets.rows[0].role).toBe("USER");
+    expect(
+      (
+        await listAdminGrants({
+          target: String(target.id),
+          startAt: "2026-01-02T16:00:00.000Z",
+        })
+      ).total,
+    ).toBe(1);
     expect(
       (
         await listAdminGrants({
@@ -359,7 +382,10 @@ test("history filters by user identity and inclusive Beijing date range", async 
         .total,
     ).toBe(0);
     await expect(
-      listAdminGrants({ start: "2026-01-03", end: "2026-01-02" }),
+      listAdminGrants({
+        startAt: "2026-01-03T00:00:00.000Z",
+        endAt: "2026-01-02T00:00:00.000Z",
+      }),
     ).rejects.toMatchObject({ status: 400 });
   });
 });

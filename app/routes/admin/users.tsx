@@ -15,17 +15,24 @@ export async function loader({ url }: Route.LoaderArgs) {
     role: params.get("role") ?? "ALL",
     actor: params.get("actor") ?? "",
     target: params.get("target") ?? "",
-    start: params.get("start") ?? "",
-    end: params.get("end") ?? "",
+    startAt: params.get("startAt") ?? "",
+    endAt: params.get("endAt") ?? "",
   };
 }
 
 export async function ServerComponent({
   loaderData,
 }: Route.ServerComponentProps) {
-  const { view, page, name, id, role, actor, target, start, end } = loaderData;
+  const { view, page, name, id, role, actor, target, startAt, endAt } =
+    loaderData;
   if (view === "history") {
-    const data = await listAdminGrants({ page, actor, target, start, end });
+    const data = await listAdminGrants({
+      page,
+      actor,
+      target,
+      startAt,
+      endAt,
+    });
     return (
       <UserManagementLayout view="history">
         <UserGrantHistory data={data} />
