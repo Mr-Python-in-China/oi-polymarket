@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useNavigation, useRevalidator, useSearchParams } from "react-router";
 
 import type { listAdminGrants } from "~/admin/users/server/adminUsers";
-import { timeText } from "~/market/types";
+import { DateTime } from "~/shared/ui/DateTime";
 
 import { userTableOptions, userTablePaginationOptions } from "./tableOptions";
 import { Identity } from "./UserIdentity";
@@ -160,7 +160,7 @@ export default function UserGrantHistory({ data }: { data: Records }) {
               title: "操作时间",
               width: 170,
               dataIndex: "createdAt",
-              render: (createdAt: number) => timeText(createdAt),
+              render: (createdAt: number) => <DateTime value={createdAt} />,
             },
           ]}
         />

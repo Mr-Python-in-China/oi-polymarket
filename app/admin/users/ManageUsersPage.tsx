@@ -21,7 +21,7 @@ import { useRef, useState } from "react";
 import { useNavigation, useRevalidator, useSearchParams } from "react-router";
 
 import { setAdminRole, type listUsers } from "~/admin/users/server/adminUsers";
-import { timeText } from "~/market/types";
+import { DateTime } from "~/shared/ui/DateTime";
 
 import { userTableOptions, userTablePaginationOptions } from "./tableOptions";
 import { Identity } from "./UserIdentity";
@@ -222,7 +222,7 @@ export default function ManageUsersPage({ data }: { data: Directory }) {
               title: "注册时间",
               width: 170,
               dataIndex: "createdAt",
-              render: (createdAt: number) => timeText(createdAt),
+              render: (createdAt: number) => <DateTime value={createdAt} />,
             },
             {
               title: "角色",
