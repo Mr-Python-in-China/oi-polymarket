@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import { useMemo, useState } from "react";
 
 import { type Choice, type Point, pct, timeText } from "./types";
@@ -40,10 +41,13 @@ function priceAt(points: Point[], time: number) {
 export function Comparison({
   choices,
   now,
+  home = false,
 }: {
   choices: Choice[];
   now: number;
+  home?: boolean;
 }) {
+  const ChartButton = home ? Button : "button";
   const [days, setDays] = useState(7);
   const [hidden, setHidden] = useState<string[]>([]);
   const [hover, focus] = useState<number | null>(null);
@@ -82,7 +86,7 @@ export function Comparison({
         <b>{stamp === null || !any ? "概率走势" : timeText(stamp).slice(5)}</b>
         <div className="ranges" aria-label="时间范围">
           {windows.map(([label, n]) => (
-            <button
+            <ChartButton
               key={n}
               aria-pressed={n === days}
               onClick={() => {
@@ -91,7 +95,7 @@ export function Comparison({
               }}
             >
               {label}
-            </button>
+            </ChartButton>
           ))}
         </div>
       </div>
@@ -191,7 +195,7 @@ export function Comparison({
         {series.map((s) => {
           const visible = !hidden.includes(s.c.id);
           return (
-            <button
+            <ChartButton
               key={s.c.id}
               aria-pressed={visible}
               aria-label={(visible ? "隐藏" : "显示") + s.c.title + "走势"}
@@ -209,7 +213,7 @@ export function Comparison({
               <b>
                 {pct(stamp === null ? s.c.price : priceAt(s.points, stamp))}
               </b>
-            </button>
+            </ChartButton>
           );
         })}
       </div>

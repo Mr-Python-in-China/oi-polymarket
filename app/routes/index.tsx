@@ -1,5 +1,5 @@
-import MarketHost from "~/market/MarketHost";
-import { readBook } from "~/market/postgres";
+import MarketHome from "~/market/home/MarketHome";
+import { readPublicBook } from "~/market/publicBook";
 export async function ServerComponent() {
-  return <MarketHost initial={await readBook()} />;
+  return <MarketHome initial={await readPublicBook()} />;
 }

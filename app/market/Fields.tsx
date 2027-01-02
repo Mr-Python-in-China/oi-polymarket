@@ -394,20 +394,3 @@ export function Stepper({
     </div>
   );
 }
-
-export function RulesInput() {
-  return (
-    <textarea
-      name="description"
-      maxLength={2000}
-      required
-      placeholder="说明结果来源和判定方法"
-      rows={2}
-      onInput={(e) => {
-        const el = e.currentTarget;
-        el.style.height = "auto";
-        el.style.height = el.scrollHeight + 2 + "px";
-      }}
-    />
-  );
-}

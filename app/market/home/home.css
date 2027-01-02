@@ -1,0 +1,360 @@
+.oi.market-home .home-filters {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.oi.market-home .home-sort {
+  width: 130px;
+}
+.oi:where(.market-home) .tools,
+.oi:where(.market-home) .toolbar,
+.oi:where(.market-home) .cardlead,
+.oi:where(.market-home) .rank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oi:where(.market-home) .toolbar {
+  justify-content: space-between;
+}
+.oi:where(.market-home) .featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1.78fr) minmax(350px, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.oi:where(.market-home) .card {
+  background: white;
+  border: 1px solid #dee4ed;
+  border-radius: 15px;
+  box-shadow: 0 2px 4px #162f5b06;
+  min-width: 0;
+}
+.oi:where(.market-home) .cardlead:hover,
+.oi:where(.market-home) .rank:hover strong {
+  color: var(--blue);
+}
+.oi:where(.market-home) .hot {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 21px 8px;
+}
+.oi:where(.market-home) .hot h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.oi:where(.market-home) .hot h2 svg {
+  color: #fa6435;
+}
+.oi:where(.market-home) .ranklist {
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  flex: 1;
+}
+.oi:where(.market-home) .rank {
+  min-height: 55px;
+  min-width: 0;
+  gap: 9px;
+}
+.oi:where(.market-home) .rank .grow {
+  flex: 1 1 0;
+}
+.oi:where(.market-home) .rank .sparkline {
+  flex: none;
+}
+.oi:where(.market-home) .rank + .rank {
+  border-top: 1px solid #edf0f5;
+}
+.oi:where(.market-home) .rank .place {
+  font-weight: 700;
+  color: #92a0b7;
+  font-size: 0.91rem;
+  width: 13px;
+}
+.oi:where(.market-home) .rank:nth-child(-n + 3) .place {
+  color: var(--blue);
+}
+.oi:where(.market-home) .rank strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.3;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.oi:where(.market-home) .rank b {
+  font-size: 0.97rem;
+  font-weight: 690;
+  min-width: 39px;
+  text-align: right;
+}
+.oi:where(.market-home) .rank small {
+  display: block;
+  font-size: 0.79rem;
+  margin-top: 2px;
+}
+.oi:where(.market-home) .toolbar {
+  margin-bottom: 17px;
+  flex-wrap: wrap;
+}
+.oi:where(.market-home) .tools {
+  flex-wrap: wrap;
+}
+.oi:where(.market-home) .tools a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.oi:where(.market-home) .tools a:hover {
+  color: var(--blue);
+}
+.oi:where(.market-home) .cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 17px;
+}
+.oi:where(.market-home) .card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 10px;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.oi:where(.market-home) .card:hover {
+  border-color: #c4d2ea;
+  box-shadow: 0 4px 15px #14294c0a;
+}
+.oi:where(.market-home) .cardlead {
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 55px;
+  flex: 1;
+}
+.oi:where(.market-home) .cardlead strong {
+  font-weight: 620;
+  flex: 1;
+  font-size: 1.02rem;
+  line-height: 1.48;
+  letter-spacing: -0.15px;
+  overflow-wrap: anywhere;
+}
+.oi:where(.market-home) .meter {
+  width: 59px;
+  flex: none;
+  position: relative;
+  text-align: center;
+  line-height: 1;
+}
+.oi:where(.market-home) .meter svg {
+  width: 59px;
+}
+.oi:where(.market-home) .meter b {
+  display: block;
+  font-size: 1.01rem;
+  margin-top: -15px;
+  font-weight: 700;
+  letter-spacing: -0.55px;
+}
+.oi:where(.market-home) .meter small {
+  display: block;
+  margin-top: 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 0.8rem;
+}
+.oi:where(.market-home) .pickrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.oi:where(.market-home) .pickrow a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 42px;
+  border-radius: 9px;
+  font-size: 0.95rem;
+  font-weight: 630;
+  min-width: 0;
+  padding-inline: 8px;
+}
+.oi:where(.market-home) .pickrow span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oi:where(.market-home) .yes {
+  background: #e2f7ee;
+  color: var(--green);
+}
+.oi:where(.market-home) .no {
+  background: #ffebef;
+  color: var(--red);
+}
+.oi:where(.market-home) .yes:hover {
+  background: #c9f3df;
+}
+.oi:where(.market-home) .no:hover {
+  background: #ffd8e0;
+}
+.oi:where(.market-home) .multi a,
+.oi:where(.market-home) .pickrow .lost {
+  color: #5f6b80;
+  background: #eff3f9;
+}
+.oi:where(.market-home) .card footer {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #748199;
+  font-size: 0.81rem;
+  min-height: 28px;
+}
+.oi:where(.market-home) .searchtext {
+  margin-bottom: 20px;
+}
+.oi:where(.market-home) .more {
+  display: flex;
+  margin: 24px auto;
+}
+@media (max-width: 1150px) {
+  .oi:where(.market-home) .featured {
+    grid-template-columns: 1.55fr minmax(324px, 1fr);
+    gap: 15px;
+  }
+  .oi:where(.market-home) .hot {
+    padding-inline: 16px;
+  }
+  .oi:where(.market-home) .card {
+    padding-inline: 14px;
+  }
+  .oi:where(.market-home) .cardlead {
+    gap: 8px;
+  }
+  .oi:where(.market-home) .meter,
+  .oi:where(.market-home) .meter svg {
+    width: 52px;
+  }
+  .oi:where(.market-home) .cardlead strong {
+    font-size: 0.96rem;
+  }
+  .oi:where(.market-home) .cards {
+    gap: 12px;
+  }
+  .oi:where(.market-home) .card footer {
+    gap: 7px;
+    font-size: 0.78rem;
+  }
+  .oi:where(.market-home) .card footer svg {
+    width: 14px;
+  }
+}
+@media (max-width: 970px) {
+  .oi:where(.market-home) .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .oi:where(.market-home) .featured {
+    grid-template-columns: 1fr;
+  }
+  .oi:where(.market-home) .hot {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .oi:where(.market-home) .featured {
+    margin-bottom: 18px;
+  }
+  .oi:where(.market-home) .toolbar {
+    flex-wrap: wrap;
+    gap: 11px;
+    margin-bottom: 13px;
+  }
+  .oi:where(.market-home) .tools {
+    gap: 8px;
+  }
+  .oi:where(.market-home) .tools .primary {
+    font-size: 0.85rem;
+    padding-inline: 10px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 620px) {
+  .oi:where(.market-home) .cards {
+    grid-template-columns: 1fr;
+  }
+  .oi:where(.market-home) .cardlead strong {
+    font-size: 1rem;
+  }
+  .oi:where(.market-home) .cardlead {
+    min-height: 55px;
+    gap: 12px;
+  }
+  .oi:where(.market-home) .card {
+    gap: 12px;
+    padding: 16px 16px 9px;
+  }
+  .oi:where(.market-home) .card footer {
+    gap: 14px;
+    font-size: 0.8rem;
+  }
+  .oi:where(.market-home) .tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+.oi:where(.market-home) .ranklist .rank .grow {
+  max-width: 100%;
+}
+.oi:where(.market-home) .cardlead {
+  overflow-wrap: anywhere;
+}
+.oi:where(.market-home) .meter b {
+  font-size: 0.95rem;
+}
+.oi:where(.market-home) .meter svg {
+  margin-bottom: 2px;
+}
+.oi:where(.market-home) .rank strong {
+  line-height: 1.4;
+  white-space: nowrap;
+  display: block;
+}
+.oi:where(.market-home) .ranklist {
+  min-height: 285px;
+}
+
+.oi:where(.market-home) .valueMark {
+  text-align: right;
+  max-width: 38%;
+  display: grid;
+  color: var(--blue);
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.oi:where(.market-home) .valueMark b {
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+}
+.oi:where(.market-home) .valueMark small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+@media (max-width: 930px) {
+  .oi:where(.market-home) .toolbar {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+}

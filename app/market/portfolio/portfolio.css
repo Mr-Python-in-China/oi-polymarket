@@ -1,0 +1,50 @@
+.oi:where(.portfolio-page) .stats b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.oi:where(.portfolio-page) .portfolio {
+  display: flex;
+  min-width: 0;
+  gap: 18px;
+  flex-direction: column;
+}
+.oi:where(.portfolio-page) .stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 22px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.oi:where(.portfolio-page) .stats b {
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 1.4rem;
+}
+.oi:where(.portfolio-page) .portfolio {
+  max-width: 980px;
+  margin: auto;
+}
+@media (max-width: 760px) {
+  .oi:where(.portfolio-page) .stats {
+    padding: 16px;
+    gap: 12px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .oi:where(.portfolio-page) .stats b {
+    font-size: 1.05rem;
+  }
+}
+.oi:where(.portfolio-page) .stats > div:first-child b {
+  color: var(--blue);
+}
+@media (min-width: 761px) {
+  .oi:where(.portfolio-page) .stats {
+    gap: 10px;
+  }
+  .oi:where(.portfolio-page) .stats b {
+    font-size: clamp(1.1rem, 2vw, 1.35rem);
+  }
+}

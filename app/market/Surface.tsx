@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "antd";
 import {
   useEffect,
   useLayoutEffect,
@@ -267,7 +268,14 @@ export function Sheet({
     </dialog>
   );
 }
-export function CategoryNav({ children }: { children: ReactNode }) {
+export function CategoryNav({
+  children,
+  home = false,
+}: {
+  children: ReactNode;
+  home?: boolean;
+}) {
+  const ScrollButton = home ? Button : "button";
   const ref = useRef<HTMLElement>(null);
   const [edges, set] = useState(0);
   useLayoutEffect(() => {
@@ -302,24 +310,22 @@ export function CategoryNav({ children }: { children: ReactNode }) {
         {children}
       </nav>
       {edges & 1 ? (
-        <button
-          type="button"
+        <ScrollButton
           className="moveNav startNav"
           aria-label="向左查看更多市场"
           onClick={() => move(-1)}
         >
           <Icon name="down" size={16} />
-        </button>
+        </ScrollButton>
       ) : null}
       {edges & 2 ? (
-        <button
-          type="button"
+        <ScrollButton
           className="moveNav endNav"
           aria-label="向右查看更多市场"
           onClick={() => move(1)}
         >
           <Icon name="down" size={16} />
-        </button>
+        </ScrollButton>
       ) : null}
     </div>
   );

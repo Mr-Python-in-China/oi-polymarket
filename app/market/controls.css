@@ -11,7 +11,7 @@
   color: #103369;
 }
 html,
-.oi :is(.nav, .filters, .scrollBody, textarea),
+.oi :is(.filters, .scrollBody, textarea),
 .authbox pre {
   scrollbar-width: none;
 }
@@ -54,19 +54,6 @@ html:has(.oiSheet[open]) .pageRail {
   outline: 2px solid #3172f9;
   outline-offset: 2px;
 }
-.oi .playerSearch:focus-within,
-.oi .search:focus-within {
-  box-shadow: var(--focus-ring);
-  border-color: #80a9ff;
-}
-.oi .playerSearch input {
-  min-width: 0;
-}
-.oi .playerSearch .icon {
-  height: 24px;
-  width: 24px;
-  flex: none;
-}
 .oi .icon:active,
 .oi .primary:active:not(:disabled),
 .oi .soft:active:not(:disabled),
@@ -75,44 +62,11 @@ html:has(.oiSheet[open]) .pageRail {
 .oi .days button:active:not(:disabled) {
   transform: scale(0.97);
 }
-.oi .nav button {
-  scroll-margin-inline: 38px;
-}
-.oi .categoryShell {
-  position: relative;
-}
-.oi .moveNav {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  width: 38px;
-  color: #405570;
-}
-.oi .startNav {
-  left: -2px;
-  justify-content: flex-start;
-  background: linear-gradient(90deg, #fff 45%, transparent);
-}
-.oi .endNav {
-  right: -2px;
-  justify-content: flex-end;
-  background: linear-gradient(270deg, #fff 45%, transparent);
-}
-.oi .startNav svg,
 .oi .prevMonth svg {
   transform: rotate(90deg);
 }
-.oi .endNav svg,
 .oi .nextMonth svg {
   transform: rotate(-90deg);
-}
-.oi .moveNav svg {
-  border-radius: 50%;
-  padding: 3px;
-  height: 24px;
-  width: 24px;
-  border: 1px solid var(--line);
-  background: white;
 }
 .oiHint {
   position: fixed;
@@ -794,8 +748,6 @@ html:has(.oiSheet[open]) .pageRail {
   .oi .pickOption {
     min-height: 43px;
   }
-  .oi .search input,
-  .oi .playerSearch input,
   .oi .stack :is(input:not([type="hidden"]), textarea) {
     font-size: 1rem;
   }

@@ -1,0 +1,557 @@
+@media (min-width: 761px) {
+  .oi:where(.leaderboard-page) .boardWallet {
+    display: none;
+  }
+}
+.oi:where(.leaderboard-page) .board {
+  max-width: 980px;
+  gap: 16px;
+}
+.oi:where(.leaderboard-page) .board h1 {
+  font-size: 1.6rem;
+}
+.oi:where(.leaderboard-page) .boardSummary {
+  background: linear-gradient(110deg, #eaf2ff, #f6f9ff 85%);
+  padding: 22px 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-radius: 16px;
+}
+.oi:where(.leaderboard-page) .boardSummary > div > span {
+  font-size: 0.875rem;
+  color: #526681;
+}
+.oi:where(.leaderboard-page) .boardSummary strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 1.42rem;
+  line-height: 1.25;
+  letter-spacing: -0.45px;
+}
+.oi:where(.leaderboard-page) .boardSummary strong small {
+  font-size: 1rem;
+  font-weight: 500;
+  align-self: end;
+  margin-bottom: 2px;
+}
+.oi:where(.leaderboard-page) .boardSummary strong svg {
+  width: 21px;
+  height: 21px;
+}
+.oi:where(.leaderboard-page) .locate {
+  color: #1754ca;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  background: white;
+  border: 1px solid #d7e5fa;
+  border-radius: 9px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.oi:where(.leaderboard-page) .locate:hover {
+  background: #e4eeff;
+}
+.oi:where(.leaderboard-page) .boardControls {
+  margin-top: 6px;
+  gap: 12px;
+}
+.oi:where(.leaderboard-page) .boardTabs {
+  background: var(--soft);
+  border-radius: 10px;
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+}
+.oi:where(.leaderboard-page) .boardTabs button {
+  height: 33px;
+  font-size: 0.93rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0 20px;
+  color: #5e6c82;
+  border-radius: 7px;
+}
+.oi:where(.leaderboard-page) .boardTabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 4px #24466d22;
+}
+.oi:where(.leaderboard-page) .playerSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 13px;
+  height: 40px;
+  border: 1px solid #d9e0ec;
+  background: white;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.oi:where(.leaderboard-page) .playerSearch:focus-within {
+  outline: 2px solid #95bcff;
+}
+.oi:where(.leaderboard-page) .playerSearch input {
+  border: 0;
+  outline: 0;
+  padding: 0;
+  flex: 1;
+  width: 190px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.oi:where(.leaderboard-page) .boardNotice,
+.oi:where(.leaderboard-page) .boardInfo {
+  font-size: 0.84rem;
+  color: #60718a;
+}
+.oi:where(.leaderboard-page) .boardNotice {
+  margin: -3px 0;
+}
+.oi:where(.leaderboard-page) .boardNotice button {
+  flex: none;
+  font-weight: 550;
+  min-height: 24px;
+}
+.oi:where(.leaderboard-page) .scoreTable {
+  overflow: hidden;
+}
+.oi:where(.leaderboard-page) .scoreTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  table-layout: fixed;
+  text-align: right;
+}
+.oi:where(.leaderboard-page) .scoreTable th,
+.oi:where(.leaderboard-page) .scoreTable td {
+  height: 61px;
+  padding: 6px 22px;
+  border-bottom: 1px solid #e9edf4;
+}
+.oi:where(.leaderboard-page) .scoreTable th:first-child,
+.oi:where(.leaderboard-page) .scoreTable td:first-child {
+  text-align: center;
+  width: 10%;
+  padding: 0;
+  color: #66748e;
+  font-weight: 550;
+}
+.oi:where(.leaderboard-page) .scoreTable th:nth-child(2) {
+  text-align: left;
+  width: 38%;
+}
+.oi:where(.leaderboard-page) .scoreTable th:nth-child(3) {
+  width: 28%;
+}
+.oi:where(.leaderboard-page) .scoreTable thead th {
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: #637188;
+  background: #f7f9fc;
+  height: 44px;
+  white-space: nowrap;
+}
+.oi:where(.leaderboard-page) .scoreTable thead th[aria-sort] {
+  color: #215ac7;
+}
+.oi:where(.leaderboard-page) .scoreTable tbody tr:last-child :is(td, th) {
+  border: 0;
+}
+.oi:where(.leaderboard-page) .scoreTable tbody td {
+  font-weight: 600;
+}
+.oi:where(.leaderboard-page) .scoreTable tbody tr:hover {
+  background: #f9fbfe;
+}
+.oi:where(.leaderboard-page) .scoreTable tbody tr.myRow {
+  color: #175ade;
+  background: #eef5ff;
+  box-shadow: inset 3px 0 #3277ff;
+}
+.oi:where(.leaderboard-page) .scoreTable tr.myRow td:first-child {
+  color: #175ade;
+}
+.oi:where(.leaderboard-page) .player {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 600;
+}
+.oi:where(.leaderboard-page) .player > span[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oi:where(.leaderboard-page) .playerBadge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 0.93rem;
+  font-weight: 700;
+  flex: none;
+  color: #344660;
+}
+.oi:where(.leaderboard-page) .myRow .playerBadge {
+  background: #2166f3 !important;
+  color: white;
+}
+.oi:where(.leaderboard-page) .player em {
+  font-style: normal;
+  flex: none;
+  background: #dbeaff;
+  color: #175ad5;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.oi:where(.leaderboard-page) .medal {
+  position: relative;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-size: 0.91rem;
+}
+.oi:where(.leaderboard-page) .medal svg,
+.oi:where(.leaderboard-page) .medal b {
+  grid-area: 1/1;
+}
+.oi:where(.leaderboard-page) .medal b {
+  margin-top: -5px;
+  font-weight: 750;
+}
+.oi:where(.leaderboard-page) .medal1 svg {
+  color: #f4b425;
+}
+.oi:where(.leaderboard-page) .medal1 b {
+  color: #885000;
+}
+.oi:where(.leaderboard-page) .medal2 svg {
+  color: #a9b8ce;
+}
+.oi:where(.leaderboard-page) .medal2 b {
+  color: #415476;
+}
+.oi:where(.leaderboard-page) .medal3 svg {
+  color: #e29b62;
+}
+.oi:where(.leaderboard-page) .medal3 b {
+  color: #8e4a1b;
+}
+.oi:where(.leaderboard-page) .boardEmpty {
+  padding: 50px 16px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 15px;
+  text-align: center;
+}
+.oi:where(.leaderboard-page) .boardEmpty svg {
+  color: var(--blue);
+}
+.oi:where(.leaderboard-page) .rankingTitle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 38px;
+}
+.oi:where(.leaderboard-page) .rankingHint {
+  width: 34px;
+  height: 34px;
+  color: #8090a9;
+  border-radius: 50%;
+}
+.oi:where(.leaderboard-page) .rankingHint:hover,
+.oi:where(.leaderboard-page) .rankingHint[aria-expanded="true"] {
+  color: var(--blue);
+  background: #edf4ff;
+}
+.oi:where(.leaderboard-page) .rankingNote {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  z-index: 4;
+  width: min(354px, 100vw - 44px);
+  padding: 17px 18px 15px;
+  background: white;
+  border: 1px solid #e0e6ee;
+  border-radius: 14px;
+  box-shadow:
+    0 10px 30px #18366218,
+    0 2px 6px #1836620a;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.oi:where(.leaderboard-page) .rankingNote dl {
+  margin: 0;
+}
+.oi:where(.leaderboard-page) .rankingNote dt {
+  font-weight: 650;
+  color: var(--ink);
+}
+.oi:where(.leaderboard-page) .rankingNote dd {
+  margin: 2px 0 12px;
+  color: #495a72;
+}
+.oi:where(.leaderboard-page) .rankingNote dd:last-child {
+  margin-left: -0.45em;
+}
+.oi:where(.leaderboard-page) .rankingNote p {
+  border-top: 1px solid #e9eef6;
+  padding-top: 10px;
+  color: #607086;
+  font-size: 0.82rem;
+}
+.oi:where(.leaderboard-page) .scoreTable {
+  scroll-margin-top: 12px;
+}
+.oi:where(.leaderboard-page) .pageNav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  font-size: 0.875rem;
+  color: #61738c;
+  border-top: 1px solid var(--line);
+  padding: 6px;
+}
+.oi:where(.leaderboard-page) .pageNav button {
+  color: var(--blue);
+  padding: 8px 10px;
+}
+.oi:where(.leaderboard-page) .pageNav button:disabled {
+  color: var(--muted);
+}
+@media (max-width: 850px) {
+  .oi:where(.leaderboard-page) .boardSummary {
+    padding: 21px 22px;
+    gap: 12px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary .podium {
+    width: 70px;
+    height: 56px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary strong {
+    font-size: 1.22rem;
+  }
+}
+@media (max-width: 700px) {
+  .oi:where(.leaderboard-page) .boardSummary .podium {
+    display: none;
+  }
+  .oi:where(.leaderboard-page) .boardSummary {
+    padding: 18px 14px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable td,
+  .oi:where(.leaderboard-page) .scoreTable th {
+    padding: 6px 10px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(2) {
+    width: 35%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(3) {
+    width: 30%;
+  }
+  .oi:where(.leaderboard-page) .board h1 {
+    font-size: 1.35rem;
+  }
+  .oi:where(.leaderboard-page) .player {
+    gap: 6px;
+  }
+  .oi:where(.leaderboard-page) .playerBadge {
+    width: 29px;
+    height: 29px;
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 580px) {
+  .oi:where(.leaderboard-page) .board {
+    gap: 14px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary {
+    gap: 12px 6px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 15px 18px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary > div:nth-child(2) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary > div:nth-child(4) {
+    text-align: right;
+  }
+  .oi:where(.leaderboard-page) .boardSummary > div:nth-child(4) strong {
+    justify-content: flex-end;
+  }
+  .oi:where(.leaderboard-page) .boardSummary > div > span {
+    font-size: 0.81rem;
+  }
+  .oi:where(.leaderboard-page) .boardSummary strong {
+    font-size: 1.13rem;
+    margin-top: 2px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary strong small {
+    font-size: 0.86rem;
+  }
+  .oi:where(.leaderboard-page) .boardSummary strong svg {
+    width: 17px;
+    height: 17px;
+  }
+  .oi:where(.leaderboard-page) .locate {
+    grid-area: 1/2;
+    justify-self: end;
+    font-size: 0.81rem;
+    padding: 5px 9px;
+  }
+  .oi:where(.leaderboard-page) .boardControls {
+    margin-top: 1px;
+  }
+  .oi:where(.leaderboard-page) .boardTabs button {
+    padding: 0 12px;
+    font-size: 0.86rem;
+  }
+  .oi:where(.leaderboard-page) .playerSearch {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .oi:where(.leaderboard-page) .playerSearch input {
+    width: 100%;
+    font-size: 0.86rem;
+  }
+  .oi:where(.leaderboard-page) .scoreTable table {
+    font-size: clamp(0.745rem, 3.45vw, 0.93rem);
+  }
+  .oi:where(.leaderboard-page) .scoreTable td,
+  .oi:where(.leaderboard-page) .scoreTable th {
+    padding: 6px 5px;
+    height: 53px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable tr > :last-child {
+    padding-right: 10px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:first-child,
+  .oi:where(.leaderboard-page) .scoreTable td:first-child {
+    width: 12%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(2) {
+    width: 31%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(3) {
+    width: 28%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable thead th {
+    font-size: 0.77rem;
+    height: 40px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable thead th span,
+  .oi:where(.leaderboard-page) .playerBadge {
+    display: none;
+  }
+  .oi:where(.leaderboard-page) .player em {
+    font-size: 0.64rem;
+    padding: 1px 4px;
+  }
+  .oi:where(.leaderboard-page) .medal svg {
+    width: 24px;
+  }
+  .oi:where(.leaderboard-page) .medal b {
+    font-size: 0.78rem;
+  }
+  .oi:where(.leaderboard-page) .boardNotice,
+  .oi:where(.leaderboard-page) .boardInfo {
+    font-size: 0.76rem;
+    gap: 3px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable td:last-child {
+    letter-spacing: -0.25px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 365px) {
+  .oi:where(.leaderboard-page) .boardSummary {
+    padding: 14px;
+  }
+  .oi:where(.leaderboard-page) .boardSummary strong {
+    font-size: 1rem;
+  }
+  .oi:where(.leaderboard-page) .boardNotice {
+    flex-wrap: wrap;
+  }
+  .oi:where(.leaderboard-page) .boardTabs button {
+    padding: 0 8px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable table {
+    font-size: 0.75rem;
+  }
+  .oi:where(.leaderboard-page) .scoreTable td,
+  .oi:where(.leaderboard-page) .scoreTable th {
+    padding-inline: 2px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(2) {
+    width: 33%;
+  }
+  .oi:where(.leaderboard-page) .player {
+    gap: 2px;
+  }
+  .oi:where(.leaderboard-page) .player em {
+    padding-inline: 2px;
+  }
+  .oi:where(.leaderboard-page) .scoreTable th:nth-child(3) {
+    width: 29%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable tr > :last-child {
+    padding-right: 5px;
+  }
+}
+.oi:where(.leaderboard-page) .profitHint {
+  font-size: 0.84rem;
+  color: #5e6e85;
+}
+.oi:where(.leaderboard-page) .rankingNote dd:nth-child(4) {
+  margin-left: 0;
+}
+@media (max-width: 540px) {
+  .oi:where(.leaderboard-page) .boardControls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .oi:where(.leaderboard-page) .boardTabs {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .oi:where(.leaderboard-page) .boardTabs button {
+    flex: 1;
+  }
+  .oi:where(.leaderboard-page) .playerSearch {
+    width: 100%;
+  }
+  .oi:where(.leaderboard-page) .scoreTable td:nth-child(3) {
+    overflow-wrap: anywhere;
+  }
+}
+.oi:where(.leaderboard-page) .playerSearch:focus-within {
+  box-shadow: var(--focus-ring);
+  border-color: #80a9ff;
+}
+.oi:where(.leaderboard-page) .playerSearch input {
+  min-width: 0;
+}
+.oi:where(.leaderboard-page) .playerSearch .icon {
+  height: 24px;
+  width: 24px;
+  flex: none;
+}
+@media (max-width: 540px) {
+  .oi:where(.leaderboard-page) .playerSearch input {
+    font-size: 1rem;
+  }
+}

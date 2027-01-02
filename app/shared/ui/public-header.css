@@ -1,0 +1,302 @@
+.oi.public-header .nav :is(.ant-btn, a) {
+  height: 44px;
+  padding: 0;
+  box-shadow: none;
+}
+.oi.public-header .nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.oi.public-header .account .funds {
+  display: inline-flex;
+}
+.oi:where(.public-header) .account,
+.oi:where(.public-header) .nav,
+.oi:where(.public-header) .top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oi:where(.public-header) .walletBtn {
+  border-radius: 9px;
+  min-height: 39px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  gap: 6px;
+  padding: 0 15px;
+  white-space: nowrap;
+}
+.oi:where(.public-header) .walletBtn {
+  background: #ecf3ff;
+  color: #1258e6;
+}
+.oi:where(.public-header) .walletBtn:hover {
+  background: #deebff;
+  color: var(--blue);
+}
+.oi:where(.public-header) header {
+  border-bottom: 1px solid var(--line);
+  background: white;
+}
+.oi:where(.public-header) .top {
+  height: 70px;
+  gap: clamp(28px, 4.1vw, 66px);
+}
+.oi:where(.public-header) .search {
+  flex: 1;
+  max-width: 530px;
+  display: flex;
+  align-items: center;
+  height: 43px;
+  gap: 10px;
+  color: #78879e;
+  background: #f3f5f9;
+  border: 1px solid transparent;
+  padding: 0 12px;
+  border-radius: 11px;
+  position: relative;
+}
+.oi:where(.public-header) .search:focus-within {
+  border-color: #93b4fe;
+  background: white;
+  box-shadow: 0 0 0 3px #eef4ff;
+}
+.oi:where(.public-header) .search input {
+  width: 100%;
+  border: none;
+  background: none;
+  outline: none;
+  font-size: 0.94rem;
+  color: var(--ink);
+}
+.oi:where(.public-header) kbd {
+  background: #fff;
+  border: 1px solid #dce1ea;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.oi:where(.public-header) .account {
+  margin-left: auto;
+  gap: 22px;
+}
+.oi:where(.public-header) .funds {
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.35;
+}
+.oi:where(.public-header) .funds span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.oi:where(.public-header) .funds b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.oi:where(.public-header) .avatar {
+  width: 38px;
+  height: 38px;
+  background: #153370;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.12rem;
+  border-radius: 50%;
+  border: 3px solid #e1ebff;
+}
+.oi:where(.public-header) .nav {
+  gap: 32px;
+  min-height: 45px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.oi:where(.public-header) .nav :is(button, a) {
+  position: relative;
+  font-weight: 580;
+  color: #576479;
+  font-size: 0.96rem;
+  padding: 12px 0 14px;
+}
+.oi:where(.public-header) .nav a[aria-current="page"],
+.oi:where(.public-header) .nav :is(button, a):hover {
+  color: var(--blue);
+}
+.oi:where(.public-header) .nav a[aria-current="page"]:after {
+  content: "";
+  height: 3px;
+  border-radius: 3px;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  position: absolute;
+  background: var(--blue);
+}
+.oi:where(.public-header) .nav .help {
+  font-weight: 500;
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+.oi:where(.public-header) .suggestions {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  width: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px #1a2a491a;
+  z-index: 5;
+}
+.oi:where(.public-header) .suggestions a {
+  display: block;
+  font-size: 0.9rem;
+  padding: 10px 16px;
+}
+.oi:where(.public-header) .suggestions a:hover {
+  background: var(--soft);
+}
+@media (max-width: 1150px) {
+  .oi:where(.public-header) .account {
+    gap: 12px;
+  }
+}
+@media (max-width: 970px) {
+  .oi:where(.public-header) .nav {
+    gap: 25px;
+  }
+  .oi:where(.public-header) .top {
+    gap: 18px;
+  }
+  .oi:where(.public-header) .account {
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .oi:where(.public-header) .top {
+    flex-wrap: wrap;
+    gap: 10px;
+    height: auto;
+    padding: 12px 0 3px;
+  }
+  .oi:where(.public-header) .search {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
+    height: 39px;
+  }
+  .oi:where(.public-header) kbd {
+    display: none;
+  }
+  .oi:where(.public-header) .nav {
+    min-height: 44px;
+    gap: 23px;
+  }
+  .oi:where(.public-header) .nav :is(button, a) {
+    font-size: 0.9rem;
+    padding: 10px 0 11px;
+  }
+  .oi:where(.public-header) .account .walletBtn {
+    display: none;
+  }
+  .oi:where(.public-header) .account .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 0.94rem;
+  }
+  .oi:where(.public-header) .funds b {
+    font-size: 0.88rem;
+  }
+  .oi:where(.public-header) .funds span {
+    font-size: 0.77rem;
+  }
+}
+.oi:where(.public-header) .brandEnd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oi:where(.public-header) .trial {
+  font-size: 0.78rem;
+  color: #3464b6;
+  background: #edf4ff;
+  border-radius: 6px;
+  padding: 3px 7px;
+  white-space: nowrap;
+  font-weight: 550;
+}
+@media (max-width: 1060px) {
+  .oi:where(.public-header) .trial {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .oi:where(.public-header) .trial {
+    display: inline-flex;
+  }
+  .oi:where(.public-header) .brandEnd {
+    gap: 6px;
+  }
+}
+@media (max-width: 388px) {
+  .oi:where(.public-header) .trial {
+    display: none;
+  }
+}
+.oi:where(.public-header) .nav {
+  scrollbar-width: none;
+}
+.oi:where(.public-header) .search:focus-within {
+  box-shadow: var(--focus-ring);
+  border-color: #80a9ff;
+}
+.oi:where(.public-header) .nav button {
+  scroll-margin-inline: 38px;
+}
+.oi:where(.public-header) .categoryShell {
+  position: relative;
+}
+.oi:where(.public-header) .moveNav {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 38px;
+  color: #405570;
+}
+.oi:where(.public-header) .startNav {
+  left: -2px;
+  justify-content: flex-start;
+  background: linear-gradient(90deg, #fff 45%, transparent);
+}
+.oi:where(.public-header) .endNav {
+  right: -2px;
+  justify-content: flex-end;
+  background: linear-gradient(270deg, #fff 45%, transparent);
+}
+.oi:where(.public-header) .startNav svg {
+  transform: rotate(90deg);
+}
+.oi:where(.public-header) .endNav svg {
+  transform: rotate(-90deg);
+}
+.oi:where(.public-header) .moveNav svg {
+  border-radius: 50%;
+  padding: 3px;
+  height: 24px;
+  width: 24px;
+  border: 1px solid var(--line);
+  background: white;
+}
+@media (max-width: 540px) {
+  .oi:where(.public-header) .search input {
+    font-size: 1rem;
+  }
+}

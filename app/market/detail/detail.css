@@ -1,0 +1,53 @@
+.oi:where(.market-detail) .crumb {
+  margin: 0 0 18px;
+}
+.oi:where(.market-detail) .detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 370px);
+  gap: 22px;
+}
+.oi:where(.market-detail) .detail :is(.left, aside) {
+  display: flex;
+  min-width: 0;
+  gap: 18px;
+  flex-direction: column;
+}
+.oi:where(.market-detail) .detail .plot {
+  height: 245px;
+}
+@media (max-width: 970px) {
+  .oi:where(.market-detail) .detail {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 14px;
+  }
+}
+@media (max-width: 760px) {
+  .oi:where(.market-detail) .detail {
+    display: flex;
+    flex-direction: column;
+  }
+  .oi:where(.market-detail) .detail .left,
+  .oi:where(.market-detail) .detail aside {
+    display: contents;
+  }
+  .oi:where(.market-detail) .detail .left .focus {
+    order: 0;
+  }
+  .oi:where(.market-detail) .detail .left .box {
+    order: 2;
+  }
+  .oi:where(.market-detail) .detail .trading {
+    order: 1;
+  }
+  .oi:where(.market-detail) .detail .plot {
+    height: 167px;
+  }
+}
+.oi:where(.market-detail) .examLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #536784;
+  font-size: 0.86rem;
+  margin-top: 12px;
+}
